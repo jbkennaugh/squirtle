@@ -2,9 +2,7 @@ import Cookies from "js-cookie";
 import axios from "axios";
 
 export async function isTokenExpired() {
-  Cookies.set("access_token", "16d9143f74581f2cc0e1cc1ba6dbe73d")
-  return false;
-  if (false) {
+  if (!Cookies.get("access_token")) {
     console.log("No access token");
     return true;
   }
