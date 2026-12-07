@@ -22,6 +22,7 @@ const byRole = {
 
 beforeEach(() => {
   Cookies.set("user_id", "42");
+  Cookies.set("access_token", "valid-token");
   global.fetch = jest.fn((url, options) => respond(byRole[JSON.parse(options.body).variables.role]));
 });
 
@@ -106,5 +107,40 @@ describe("isTournamentStaff", () => {
   test("false for tournaments the user isn't staff on", async () => {
     expect(await isTournamentStaff("genesis")).toBe(false);
     expect(global.fetch).toHaveBeenCalledTimes(3); // admin pages 1-2, organizing page 1
+  });
+});
+
+describe("expired logins", () => {
+  test("refreshes and retries once when start.gg says the token has expired", async () => {
+    Cookies.set("access_token", "old-token");
+    const sent = [];
+    global.fetch = jest.fn((url, options) => {
+      if (url === "/refresh_token") {
+        Cookies.set("access_token", "new-token"); // the server sets the new cookie
+        return Promise.resolve({ ok: true });
+      }
+      sent.push(options.headers.Authorization);
+      return sent.length === 1
+        ? Promise.resolve({ status: 401, json: () => Promise.resolve({ message: "Token has expired." }) })
+        : respond({ data: { markSetInProgress: { id: 1 } } });
+    });
+    expect(await markSetInProgress(1)).toEqual({ ok: true });
+    expect(sent).toEqual(["Bearer old-token", "Bearer new-token"]);
+  });
+
+  test("refreshes before sending if the token is about to run out", async () => {
+    Cookies.set("token_expires_at", String(Date.now() + 5 * 60 * 1000)); // 5 minutes left
+    global.fetch = jest.fn((url) =>
+      url === "/refresh_token" ? Promise.resolve({ ok: true }) : respond({ data: { markSetInProgress: { id: 1 } } })
+    );
+    await markSetInProgress(1);
+    expect(global.fetch.mock.calls[0][0]).toBe("/refresh_token");
+  });
+
+  test("doesn't refresh a token with plenty of time left", async () => {
+    Cookies.set("token_expires_at", String(Date.now() + 3 * 24 * 60 * 60 * 1000)); // 3 days left
+    global.fetch = jest.fn(() => respond({ data: { markSetInProgress: { id: 1 } } }));
+    await markSetInProgress(1);
+    expect(global.fetch.mock.calls.map(([url]) => url)).not.toContain("/refresh_token");
   });
 });

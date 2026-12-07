@@ -7,9 +7,9 @@ import StreamQueue from "./components/StreamQueue/StreamQueue";
 import TournamentList from "./components/TournamentList/TournamentList";
 import { demoSet } from "./data/demoSet";
 
-import Cookies from "js-cookie";
 import { useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { logOut } from "./util/authentication";
 import { navigateTo } from "./util/navigate";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -22,9 +22,10 @@ function App() {
   // before selecting it.
   const [selectedSet, setSelectedSet] = useState();
 
-  const logout = () => {
+  const logout = async () => {
     console.log("Logging out");
-    Object.keys(Cookies.get()).forEach((cookie) => Cookies.remove(cookie));
+    // Otherwise the saved refresh token would log straight back in.
+    await logOut();
     navigateTo(navigate, "/login");
   };
 
