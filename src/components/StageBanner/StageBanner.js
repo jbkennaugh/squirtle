@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { stageImages } from "./stages";
 import { banCount } from "../../util/stageBanRules";
+import "./StageBanner.css";
+
+const BanCross = () => (
+  <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 56" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M10 8 L90 48 M90 8 L10 48" stroke="#ef4444" strokeWidth="6" strokeLinecap="round" />
+  </svg>
+);
 
 const StageBanner = ({ gameNumber, stages, setSelectedStage, bannedStages, setBannedStages }) => {
   const [isGentleman, setGentleman] = useState(false);
@@ -48,23 +55,25 @@ const StageBanner = ({ gameNumber, stages, setSelectedStage, bannedStages, setBa
   };
 
   return (
-    <div className="stage-bans mt-20">
+    // Phones: extra top space so the heading clears the back arrow. From sm
+    // up the arrow sits outside the narrower content column.
+    <div className="stage-bans mt-20 sm:mt-6">
       {stages.allowCounterpicks ? (
         <div>Some shit if counterpicks are enabled in the ruleset.</div>
       ) : (
         <div className="flex flex-col items-center">
-          <h1 className="lg:text-3xl sm:text-2xl text-white pb-5 mb-5 text-center">
+          <h1 className="mb-3 text-center text-xl text-white sm:text-2xl lg:text-3xl">
             {getHeadingText(gameNumber)}
           </h1>
-          <div className="flex w-4/5">
+          <div className="mb-4 flex w-full max-w-2xl gap-4">
             <button
-              className="mb-4 mx-5 p-4 border border-mpprimary rounded-lg py-2.5 text-center lg:text-2xl sm:text-lg w-1/2"
+              className="stage-touch flex-1 rounded-lg border border-mpprimary py-2 text-center text-lg lg:text-2xl"
               onClick={handleResetBans}
             >
               Reset bans
             </button>
             <button
-              className={`mb-4 mx-5 p-4 border-4 bg-mpprimary rounded-lg py-2.5 text-center lg:text-2xl sm:text-lg w-1/2 ${
+              className={`stage-touch flex-1 rounded-lg border-4 bg-mpprimary py-2 text-center text-lg lg:text-2xl ${
                 isGentleman
                   ? "text-green-700 border-green-700"
                   : "text-red-700 border-red-700"
@@ -75,27 +84,33 @@ const StageBanner = ({ gameNumber, stages, setSelectedStage, bannedStages, setBa
             </button>
           </div>
 
-          <div className="flex flex-wrap justify-center text-mpsecondary">
+          <div className="stage-grid grid grid-cols-3">
             {stages.legal.starters.map((stage) => {
-              let isBanned = bannedStages.includes(stage);
-              let divClasses = isBanned
-                ? " bg-red-500"
-                : " bg-mpprimary hover:cursor-pointer";
-              divClasses += isGentleman
-                ? " hover:border-green-500 hover:border-4"
-                : " hover:border-mpprimarydark";
-              let imgClasses = isBanned ? " opacity-50" : "";
+              const isBanned = bannedStages.includes(stage);
+              // Gentleman mode highlights every pickable stage, since tablets
+              // have no hover.
+              const border = isBanned
+                ? "border-red-500"
+                : isGentleman
+                ? "border-green-500"
+                : "border-transparent hover:border-mpprimarydark";
               return (
                 <div
-                  className={`text-lg m-3 w-1/4 text-center flex flex-col justify-end rounded-md border-2 border-transparent ${divClasses}`}
+                  className={`stage-touch relative overflow-hidden rounded-lg border-4 transition-transform ${border} ${
+                    isBanned ? "bg-gray-900" : "cursor-pointer bg-mpprimary active:scale-95"
+                  }`}
                   onClick={() => handleStageSelection(stage)}
                   key={stage}
                 >
                   <img
-                    className={`rounded-sm text-center ${imgClasses}`}
+                    className={`pointer-events-none block aspect-video w-full object-cover ${
+                      isBanned ? "opacity-40 grayscale" : ""
+                    }`}
                     src={stageImages[stage]}
-                    alt={`${stage}`}
-                  ></img>
+                    alt={stage}
+                    draggable={false}
+                  />
+                  {isBanned && <BanCross />}
                 </div>
               );
             })}

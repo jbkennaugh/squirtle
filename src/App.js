@@ -1,4 +1,5 @@
 import "./App.css";
+import FullscreenButton from "./components/FullscreenButton/FullscreenButton";
 import Login from "./components/Login/Login";
 import SetReporter from "./components/SetReporter/SetReporter";
 import StreamOverlay from "./components/StreamOverlay/StreamOverlay";
@@ -7,29 +8,19 @@ import TournamentList from "./components/TournamentList/TournamentList";
 import { demoSet } from "./data/demoSet";
 
 import Cookies from "js-cookie";
-import { useEffect, useState } from "react";
-import { Route, Routes, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { navigateTo } from "./util/navigate";
-import { markSetInProgress } from "./util/queries";
 
 const isDevelopment = process.env.NODE_ENV === "development";
 
 function App() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [selectedTournament, setSelectedTournament] = useState();
+  // StreamQueue marks the set in progress (and checks start.gg allowed it)
+  // before selecting it.
   const [selectedSet, setSelectedSet] = useState();
-
-  useEffect(() => {
-    if (selectedSet) {
-      markSetInProgress(selectedSet.id);
-    }
-  }, [selectedSet]);
-
-  useEffect(() => {
-    // attempt at forcing fullscreen (not on the OBS overlay page)
-    if (window.location.pathname === "/overlay") return;
-    document.querySelector("body").requestFullscreen()?.catch(() => {});
-  }, []);
 
   const logout = () => {
     console.log("Logging out");
@@ -39,6 +30,8 @@ function App() {
 
   return (
     <div className="App">
+      {/* Not on the OBS overlay, where it would show on stream. */}
+      {pathname !== "/overlay" && <FullscreenButton />}
       <Routes>
         <Route path="/login" Component={Login} />
         <Route

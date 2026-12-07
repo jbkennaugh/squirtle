@@ -1,0 +1,34 @@
+/*
+  Size the 3x3 stage grid from the screen height so all nine stages fit
+  without scrolling (e.g. Fire HD 8: about 960x600 in landscape, less with
+  the browser bars). The tiles are 16:9, so a grid that's W wide is about
+  W * 9/16 tall plus its gaps: work backwards from the height left over
+  after the heading and buttons (about 12rem), and never exceed the
+  available width.
+*/
+.stage-grid {
+  --stage-grid-gap: 1rem;
+  gap: var(--stage-grid-gap);
+  width: min(100%, calc((100vh - 12rem - 2 * var(--stage-grid-gap)) * 16 / 9 + 2 * var(--stage-grid-gap)));
+}
+
+/* Where supported, dvh excludes the browser's address bar (Silk on Fire). */
+@supports (height: 100dvh) {
+  .stage-grid {
+    width: min(100%, calc((100dvh - 12rem - 2 * var(--stage-grid-gap)) * 16 / 9 + 2 * var(--stage-grid-gap)));
+  }
+}
+
+@media (max-width: 639px) {
+  .stage-grid {
+    --stage-grid-gap: 0.5rem;
+  }
+}
+
+/* No "save image" menu on long press, no double-tap zoom, no tap delay. */
+.stage-touch {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}

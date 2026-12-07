@@ -3,24 +3,21 @@ import queries from "../data/all-queries.json";
 import { DEMO_SET_ID } from "../data/demoSet";
 
 const isTestMode = process.env.REACT_APP_TEST_MODE;
-const apiKey = Cookies.get("access_token");
 const url = "https://api.start.gg/gql/alpha";
-const headers = {
+
+// Read the token on every request. The login page sets the cookie after this
+// module has loaded, so a copy taken at load time would be missing.
+const authHeaders = () => ({
   "content-type": "application/json",
   Accept: "application/json",
-  Authorization: "Bearer " + apiKey,
-};
+  Authorization: "Bearer " + Cookies.get("access_token"),
+});
 
 //--------------------------------------------------- QUERIES ----------------------------------------------------------------
 export async function getCurrentUser() {
-  const accessToken = Cookies.get("access_token");
   return await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Accept: "application/json",
-      Authorization: "Bearer " + accessToken,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.currentUser,
     }),
@@ -42,11 +39,7 @@ export async function getEvent(eventSlug) {
   const event = {};
   await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Accept: "application/json",
-      Authorization: "Bearer " + apiKey,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.event,
       variables: {
@@ -60,6 +53,7 @@ export async function getEvent(eventSlug) {
       event.id = locatedEvent?.id;
       event.name = locatedEvent?.name;
       event.tournament = {
+        id: locatedEvent?.tournament?.id,
         name: locatedEvent?.tournament?.name,
         slug: locatedEvent?.tournament?.slug,
       };
@@ -72,7 +66,7 @@ export async function getPhaseId(tournamentName, eventName) {
   let phaseId;
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.phaseId,
       variables: {
@@ -90,11 +84,7 @@ export async function getPhaseId(tournamentName, eventName) {
 export async function getAllSetsByEvent(eventId) {
   await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Accept: "application/json",
-      Authorization: "Bearer " + apiKey,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.sets,
       variables: {
@@ -117,7 +107,7 @@ export async function getAllSetsByEvent(eventId) {
 export async function getStandingsByEvent(eventId) {
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.standings,
       variables: {
@@ -136,7 +126,7 @@ export async function getStreamQueueByEvent(slug, eventId) {
 
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.streamQueue,
       variables: {
@@ -163,86 +153,61 @@ export async function getTournamentsWithAdmin() {
       {
         id: "tournament1",
         name: "Tournament 1",
-        event: { name: "Ultimate Singles" },
+        event: { id: "event1", name: "Ultimate Singles", slug: "" },
         slug: "",
       },
       {
         id: "tournament2",
         name: "Tournament 2",
-        event: { name: "Ultimate Doubles" },
+        event: { id: "event2", name: "Ultimate Doubles", slug: "" },
         slug: "",
       },
     ];
   }
 
-  let tournaments = [];
-  const USER_ID = Cookies.get("user_id");
+  const [admin, organizing] = await Promise.all([
+    getTournamentEventsByRole("admin"),
+    getTournamentEventsByRole("organizing"),
+  ]);
+  // A user can be both admin and organiser of the same tournament, so list
+  // each event once.
+  const byEventId = new Map();
+  [...admin, ...organizing].forEach((entry) => {
+    if (!byEventId.has(entry.event.id)) byEventId.set(entry.event.id, entry);
+  });
+  return [...byEventId.values()];
+}
 
-  await fetch(url, {
+// One entry per event in the tournaments where the user has `role`.
+async function getTournamentEventsByRole(role) {
+  const response = await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.tournamentsByRole,
       variables: {
-        userId: USER_ID,
-        role: "admin",
+        userId: Cookies.get("user_id"),
+        role,
       },
     }),
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      data.data.user.tournaments.nodes.forEach((tournament) => {
-        tournament.events.forEach((event) => {
-          const eventData = {
-            id: tournament.id,
-            name: tournament.name,
-            slug: tournament.slug,
-            event: {
-              id: event.id,
-              name: event.name,
-              slug: event.slug,
-            },
-          };
-          tournaments.push(eventData);
-        });
-      });
-    });
-
-  await fetch(url, {
-    method: "POST",
-    headers: headers,
-    body: JSON.stringify({
-      query: queries.tournamentsByRole,
-      variables: {
-        userId: USER_ID,
-        role: "organizing",
+  });
+  const data = await response.json();
+  const nodes = data.data?.user?.tournaments?.nodes;
+  if (!nodes) {
+    throw new Error(data.message || data.errors?.[0]?.message || "start.gg request failed");
+  }
+  return nodes.flatMap((tournament) =>
+    tournament.events.map((event) => ({
+      id: tournament.id,
+      name: tournament.name,
+      slug: tournament.slug,
+      event: {
+        id: event.id,
+        name: event.name,
+        slug: event.slug,
       },
-    }),
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      data.data.user.tournaments.nodes.forEach((tournament) => {
-        tournament.events.forEach((event) => {
-          const eventData = {
-            id: tournament.id,
-            name: tournament.name,
-            slug: tournament.slug,
-            event: {
-              id: event.id,
-              name: event.name,
-              slug: event.slug,
-            },
-          };
-          if (
-            !tournaments.find((tournament) => tournament.eventId === event.id)
-          ) {
-            tournaments.push(eventData);
-          }
-        });
-      });
-    });
-
-  return tournaments;
+    }))
+  );
 }
 
 //--------------------------------------------------- MUTATIONS ----------------------------------------------------------------
@@ -255,7 +220,7 @@ export async function reportSet(setData) {
   }
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.reportSet,
       variables: {
@@ -272,25 +237,70 @@ export async function reportSet(setData) {
 }
 
 // marks a set as in progress - useful if you want to see which set is being reported by if it is underway
+// Whether the user is on the staff of a tournament, in any role that can
+// report sets. start.gg has no "can I report here?" field and hides a
+// tournament's admin list from staff below admin, but its "admin" tournament
+// view lists every tournament the user is staff on, including those below
+// admin (managers, reporters).
+export async function isTournamentStaff(tournamentId) {
+  for (const role of ["admin", "organizing"]) {
+    for (let page = 1; ; page++) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          query: queries.staffTournamentIds,
+          // Ids only, so a big page is cheap: one request covers most users.
+          variables: { userId: Cookies.get("user_id"), role, page, perPage: 500 },
+        }),
+      });
+      const data = await response.json();
+      const tournaments = data.data?.user?.tournaments;
+      if (!tournaments) {
+        throw new Error(data.message || data.errors?.[0]?.message || "start.gg request failed");
+      }
+      if (tournaments.nodes.some((t) => String(t.id) === String(tournamentId))) return true;
+      if (page >= (tournaments.pageInfo?.totalPages ?? 1)) break;
+    }
+  }
+  return false;
+}
+
+// Returns start.gg's answer: { ok: true } or { ok: false, message }.
+// start.gg has no "may this user report here?" field (reporter-only staff
+// can report but can't see a tournament's admin list), so a refusal here is
+// how the app finds out the user can't report this set.
 export async function markSetInProgress(setId) {
   if (setId === DEMO_SET_ID) {
     console.log("Demo set: not sending to start.gg");
-    return;
+    return { ok: true };
   }
-  await fetch(url, {
-    method: "POST",
-    headers: headers,
-    body: JSON.stringify({
-      query: queries.markSetInProgress,
-      variables: {
-        setId: setId,
-      },
-    }),
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      console.log(data);
+  let data;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        query: queries.markSetInProgress,
+        variables: {
+          setId: setId,
+        },
+      }),
     });
+    data = await response.json();
+  } catch (err) {
+    return { ok: false, message: "Couldn't reach start.gg. Check the connection and try again." };
+  }
+  if (data.data?.markSetInProgress) return { ok: true };
+
+  const reason = data.errors?.[0]?.message || data.message || "no reason given";
+  console.warn(`start.gg refused to start set ${setId}:`, reason);
+  return {
+    ok: false,
+    message: /permission|authori[sz]|forbidden|not allowed|access/i.test(reason)
+      ? "You don't have admin access to this tournament"
+      : `start.gg wouldn't start this set: ${reason}`,
+  };
 }
 
 // resets a set and all associated data
@@ -301,7 +311,7 @@ export async function resetSet(setId) {
   }
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.resetSet,
       variables: {
@@ -330,7 +340,7 @@ export function getWeeklyName() {
 // export async function updateSeeding(phaseId, seedMapping) {
 //   await fetch(url, {
 //     method: "POST",
-//     headers: headers,
+//     headers: authHeaders(),
 //     body: JSON.stringify({
 //       query: mutations.updateSeeding,
 //       variables: {
