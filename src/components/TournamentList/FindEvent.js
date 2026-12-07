@@ -71,7 +71,7 @@ const LinkExample = ({ highlight }) => {
 const FindEvent = ({ onFound }) => {
   const [tournamentName, setTournamentName] = useState("");
   const [eventName, setEventName] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | searching | notFound | notAdmin | error
+  const [status, setStatus] = useState("idle"); // idle | searching | notFound | error
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -87,11 +87,9 @@ const FindEvent = ({ onFound }) => {
         setStatus("notFound");
         return;
       }
-      // The stream queue is public, but reporting needs admin access.
-      if (!found.tournament.isAdmin) {
-        setStatus("notAdmin");
-        return;
-      }
+      // Whether the user can report here is checked when they pick a set:
+      // start.gg doesn't say in advance (reporter-only staff can't even see
+      // the tournament's admin list).
       setStatus("idle");
       onFound({
         id: found.tournament.id,
@@ -147,11 +145,6 @@ const FindEvent = ({ onFound }) => {
       {status === "notFound" && (
         <p className="mt-4 text-center text-xl text-red-400">
           Couldn't find that event on start.gg. Check both names match the link.
-        </p>
-      )}
-      {status === "notAdmin" && (
-        <p className="mt-4 text-center text-xl text-red-400">
-          You don't have admin access to this tournament on start.gg, so results can't be reported to it.
         </p>
       )}
       {status === "error" && (

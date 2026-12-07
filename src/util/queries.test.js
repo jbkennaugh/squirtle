@@ -1,5 +1,5 @@
 import Cookies from "js-cookie";
-import { getEvent, getTournamentsWithAdmin } from "./queries";
+import { getTournamentsWithAdmin, markSetInProgress } from "./queries";
 
 const respond = (data) => Promise.resolve({ json: () => Promise.resolve(data) });
 const tournaments = (...nodes) => ({ data: { user: { tournaments: { nodes } } } });
@@ -52,18 +52,32 @@ test("rejects instead of hanging when start.gg refuses the request", async () =>
   await expect(getTournamentsWithAdmin()).rejects.toThrow("Invalid authentication token");
 });
 
-describe("getEvent admin check", () => {
-  const eventWithAdmins = (admins) => ({
-    data: { event: { id: "e1", name: "Ultimate", tournament: { id: "t1", name: "T1", slug: "tournament/t1", admins } } },
+describe("markSetInProgress", () => {
+  test("ok when start.gg starts the set", async () => {
+    global.fetch = jest.fn(() => respond({ data: { markSetInProgress: { id: 123 } } }));
+    expect(await markSetInProgress(123)).toEqual({ ok: true });
   });
 
-  test("is admin when start.gg returns the tournament's admin list", async () => {
-    global.fetch = jest.fn(() => respond(eventWithAdmins([{ id: 1 }, { id: 2 }])));
-    expect((await getEvent("tournament/t1/event/ultimate")).tournament.isAdmin).toBe(true);
+  test("permission refusals get the no-access message", async () => {
+    for (const reason of ["Unauthorized", "You do not have permission to edit this set", "Access denied"]) {
+      global.fetch = jest.fn(() => respond({ data: { markSetInProgress: null }, errors: [{ message: reason }] }));
+      expect(await markSetInProgress(123)).toEqual({
+        ok: false,
+        message: "You don't have admin access to this tournament",
+      });
+    }
   });
 
-  test("isn't admin when the admin list is hidden (null)", async () => {
-    global.fetch = jest.fn(() => respond(eventWithAdmins(null)));
-    expect((await getEvent("tournament/t1/event/ultimate")).tournament.isAdmin).toBe(false);
+  test("other refusals pass start.gg's reason on", async () => {
+    global.fetch = jest.fn(() => respond({ success: false, message: "Token has expired." }));
+    expect(await markSetInProgress(123)).toEqual({
+      ok: false,
+      message: "start.gg wouldn't start this set: Token has expired.",
+    });
+  });
+
+  test("no connection is a refusal too", async () => {
+    global.fetch = jest.fn(() => Promise.reject(new TypeError("Failed to fetch")));
+    expect((await markSetInProgress(123)).ok).toBe(false);
   });
 });

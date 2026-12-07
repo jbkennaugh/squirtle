@@ -4,10 +4,10 @@ import { getEvent } from "../../util/queries";
 
 jest.mock("../../util/queries", () => ({ getEvent: jest.fn() }));
 
-const found = (isAdmin) => ({
+const found = () => ({
   id: "e1",
   name: "Ultimate Singles",
-  tournament: { id: "t1", name: "Genesis X4", slug: "tournament/genesis-x4", isAdmin },
+  tournament: { id: "t1", name: "Genesis X4", slug: "tournament/genesis-x4" },
 });
 
 const search = async (tournament, event) => {
@@ -16,17 +16,8 @@ const search = async (tournament, event) => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find" })));
 };
 
-test("blocks tournaments the user can't admin", async () => {
-  getEvent.mockResolvedValue(found(false));
-  const onFound = jest.fn();
-  render(<FindEvent onFound={onFound} />);
-  await search("genesis-x4", "ultimate-singles");
-  expect(onFound).not.toHaveBeenCalled();
-  expect(screen.getByText(/don't have admin access to this tournament/)).toBeTruthy();
-});
-
-test("opens tournaments the user admins, using a tidied-up slug", async () => {
-  getEvent.mockResolvedValue(found(true));
+test("opens the event, using a tidied-up slug", async () => {
+  getEvent.mockResolvedValue(found());
   const onFound = jest.fn();
   render(<FindEvent onFound={onFound} />);
   await search("  Genesis-X4 ", "Ultimate-Singles");

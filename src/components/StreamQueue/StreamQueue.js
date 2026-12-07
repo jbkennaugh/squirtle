@@ -3,7 +3,7 @@ import Cookies from "js-cookie";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { getStreamQueueByEvent, getEvent } from "../../util/queries";
+import { getStreamQueueByEvent, getEvent, markSetInProgress } from "../../util/queries";
 import { isTokenExpired } from "../../util/authentication";
 import { navigateTo } from "../../util/navigate";
 
@@ -11,6 +11,8 @@ const StreamQueue = ({ setSelectedSet, setTournament, tournament }) => {
   const navigate = useNavigate();
   const [sets, updateSets] = useState();
   const [isLoading, setLoading] = useState(true);
+  const [startingSetId, setStartingSetId] = useState(null);
+  const [refusal, setRefusal] = useState(null);
 
   useEffect(() => {
     isTokenExpired().then((isExpired) =>
@@ -62,11 +64,20 @@ const StreamQueue = ({ setSelectedSet, setTournament, tournament }) => {
     navigateTo(navigate, "/tournamentList");
   };
 
-  const handleSetSelection = (set) => {
-    if (set.slots[0].entrant && set.slots[1].entrant) {
-      setSelectedSet(set);
-      navigateTo(navigate, "/setReporter");
+  // Marking the set in progress is also the permission check: start.gg
+  // refuses it for anyone who can't report sets in this tournament.
+  const handleSetSelection = async (set) => {
+    if (!set.slots[0].entrant || !set.slots[1].entrant || startingSetId) return;
+    setStartingSetId(set.id);
+    setRefusal(null);
+    const result = await markSetInProgress(set.id);
+    setStartingSetId(null);
+    if (!result.ok) {
+      setRefusal(result.message);
+      return;
     }
+    setSelectedSet(set);
+    navigateTo(navigate, "/setReporter");
   };
 
   return (
@@ -93,6 +104,11 @@ const StreamQueue = ({ setSelectedSet, setTournament, tournament }) => {
       {tournament && (
         <h1 className="lg:text-5xl sm:text-4xl text-mpprimary py-5 text-center">{`${tournament.name} (${tournament.event.name})`}</h1>
       )}
+      {refusal && (
+        <p role="alert" className="text-2xl py-3 text-center text-red-400">
+          {refusal}
+        </p>
+      )}
       <ul className="stream-queue">
         {isLoading ? (
           <h1 className="text-4xl py-5 text-center text-white">
@@ -112,7 +128,8 @@ const StreamQueue = ({ setSelectedSet, setTournament, tournament }) => {
                   "stream-set py-5 my-3 rounded-lg flex flex-col text-center space-y-5 border-4 border-transparent text-mpsecondary" +
                   (set.slots[0].entrant && set.slots[1].entrant
                     ? " bg-mpprimary hover:border-mpprimarydark hover:cursor-pointer"
-                    : " bg-gray-500")
+                    : " bg-gray-500") +
+                  (startingSetId === set.id ? " opacity-60" : "")
                 }
                 onClick={() => handleSetSelection(set)}
                 key={`${player1Name}Vs${player2Name}Rnd${set.fullRoundText}`}

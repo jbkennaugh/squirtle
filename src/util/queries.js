@@ -55,9 +55,6 @@ export async function getEvent(eventSlug) {
         id: locatedEvent?.tournament?.id,
         name: locatedEvent?.tournament?.name,
         slug: locatedEvent?.tournament?.slug,
-        // start.gg only shows a tournament's admin list to its admins (it's
-        // null for everyone else), so this says whether we can report sets.
-        isAdmin: Array.isArray(locatedEvent?.tournament?.admins),
       };
     });
   return event;
@@ -235,21 +232,37 @@ export async function reportSet(setData) {
 }
 
 // marks a set as in progress - useful if you want to see which set is being reported by if it is underway
+// Returns start.gg's answer: { ok: true } or { ok: false, message }.
+// start.gg has no "may this user report here?" field (reporter-only staff
+// can report but can't see a tournament's admin list), so a refusal here is
+// how the app finds out the user can't report this set.
 export async function markSetInProgress(setId) {
-  await fetch(url, {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({
-      query: queries.markSetInProgress,
-      variables: {
-        setId: setId,
-      },
-    }),
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      console.log(data);
+  let data;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        query: queries.markSetInProgress,
+        variables: {
+          setId: setId,
+        },
+      }),
     });
+    data = await response.json();
+  } catch (err) {
+    return { ok: false, message: "Couldn't reach start.gg. Check the connection and try again." };
+  }
+  if (data.data?.markSetInProgress) return { ok: true };
+
+  const reason = data.errors?.[0]?.message || data.message || "no reason given";
+  console.warn(`start.gg refused to start set ${setId}:`, reason);
+  return {
+    ok: false,
+    message: /permission|authori[sz]|forbidden|not allowed|access/i.test(reason)
+      ? "You don't have admin access to this tournament"
+      : `start.gg wouldn't start this set: ${reason}`,
+  };
 }
 
 // resets a set and all associated data

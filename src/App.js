@@ -6,21 +6,16 @@ import StreamQueue from "./components/StreamQueue/StreamQueue";
 import TournamentList from "./components/TournamentList/TournamentList";
 
 import Cookies from "js-cookie";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { navigateTo } from "./util/navigate";
-import { markSetInProgress } from "./util/queries";
 
 function App() {
   const navigate = useNavigate();
   const [selectedTournament, setSelectedTournament] = useState();
+  // StreamQueue marks the set in progress (and checks start.gg allowed it)
+  // before selecting it.
   const [selectedSet, setSelectedSet] = useState();
-
-  useEffect(() => {
-    if (selectedSet) {
-      markSetInProgress(selectedSet.id);
-    }
-  }, [selectedSet]);
 
   const logout = () => {
     console.log("Logging out");
