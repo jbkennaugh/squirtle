@@ -59,9 +59,9 @@ const LinkExample = ({ highlight }) => {
   // <wbr /> lets the link wrap at slashes rather than mid-word.
   return (
     <span className="block mt-2 text-base text-gray-400">
-      start.gg/<wbr />tournament/<wbr />
-      {part("tournament", "vantagepoint-66")}/<wbr />event/<wbr />
-      {part("event", "ultimate")}
+      https://www.start.gg/<wbr />tournament/<wbr />
+      {part("tournament", "genesis-x4")}/<wbr />event/<wbr />
+      {part("event", "ultimate-singles")}
     </span>
   );
 };
@@ -102,18 +102,17 @@ const FindEvent = ({ onFound }) => {
 
   return (
     <form onSubmit={handleSubmit} className="mt-10 mb-32 rounded-lg border-2 border-mpprimarydark p-6">
-      <h2 className="mb-5 text-center text-3xl text-mpprimary">Can't see your tournament?</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <h2 className="mb-5 text-center text-3xl text-mpprimary">Manual find</h2>
+      <div className="grid gap-4 lg:grid-cols-2">
         <Field
           id="find-tournament"
           label="Tournament"
           value={tournamentName}
           onChange={setTournamentName}
-          placeholder="e.g. vantagepoint-66"
+          placeholder="e.g. genesis-x4"
           tip={
             <>
-              Open the event on start.gg and look at the link. The tournament name is the part after
-              <b className="text-white"> /tournament/</b>.
+              The tournament name can be found in the link after <b className="text-white">/tournament/</b>
               <LinkExample highlight="tournament" />
             </>
           }
@@ -123,11 +122,10 @@ const FindEvent = ({ onFound }) => {
           label="Event"
           value={eventName}
           onChange={setEventName}
-          placeholder="e.g. ultimate"
+          placeholder="e.g. ultimate-singles"
           tip={
             <>
-              In the same link, the event name is the part after
-              <b className="text-white"> /event/</b>.
+              The event name can be found in the link after <b className="text-white">/event/</b>
               <LinkExample highlight="event" />
             </>
           }
