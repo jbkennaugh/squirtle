@@ -2,7 +2,7 @@
 // through Firebase Realtime Database. If the REACT_APP_FIREBASE_* variables
 // aren't set, publishing is skipped and the rest of the app works as before.
 import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, signInAnonymously } from "firebase/auth";
+import { connectAuthEmulator, getAuth, signInAnonymously, signOut } from "firebase/auth";
 import {
   connectDatabaseEmulator,
   getDatabase,
@@ -39,26 +39,43 @@ function getFirebase() {
       connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
       connectDatabaseEmulator(db, host, 9000);
     }
-    firebase = { auth, db, signIn: null };
+    firebase = { auth, db };
   }
   return firebase;
 }
 
-function ensureSignedIn(fb) {
-  if (!fb.signIn) {
-    fb.signIn = signInAnonymously(fb.auth).catch((err) => {
-      fb.signIn = null; // let the next publish retry
-      throw err;
+let signingIn = null;
+
+// Makes sure there's a working Firebase login before writing. A saved login
+// can stop working (its account removed, or the local emulator restarted), and
+// signInAnonymously would just hand back the dead one, leaving writes stuck
+// waiting for a token. So check it can still get a token, and if not, sign
+// out and start a fresh anonymous login.
+export async function ensureSignedIn(auth) {
+  await auth.authStateReady();
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      await user.getIdToken();
+      return;
+    } catch (err) {
+      console.warn("Saved overlay login stopped working, signing in again:", err?.code || err);
+      await signOut(auth);
+    }
+  }
+  if (!signingIn) {
+    signingIn = signInAnonymously(auth).finally(() => {
+      signingIn = null;
     });
   }
-  return fb.signIn;
+  await signingIn;
 }
 
 export async function publishStreamState(snapshot) {
   const fb = getFirebase();
   if (!fb) return;
   try {
-    await ensureSignedIn(fb);
+    await ensureSignedIn(fb.auth);
     // JSON round-trip strips undefined values, which Firebase rejects.
     const data = JSON.parse(JSON.stringify(snapshot));
     await set(ref(fb.db, STREAM_PATH), { ...data, updatedAt: serverTimestamp() });
