@@ -1,9 +1,9 @@
 // OBS Browser Source page: /overlay (1920x1080, transparent background).
 //
-// Only on screen while characters and stages are being picked: each player's
-// character under their name on the ivysaur/StreamControl scoreboard, and a
-// 3x3 stage grid with strikes. Once a stage is picked it stays up for a few
-// seconds, then everything hides. On stream it is loaded through
+// Each player's character sits under their name on the ivysaur/StreamControl
+// scoreboard for the whole set. The 3x3 stage grid with strikes only shows
+// during stage bans: once a stage is picked it stays up for a few seconds,
+// then hides. On stream it is loaded through
 // obs/squirtle-overlay.html, which passes StreamControl's "swap players" in.
 // Query params:
 //   ?preview  scale to fit a normal browser and outline the ivysaur layout
@@ -28,6 +28,8 @@ const SHOW_PICK_FOR_MS = 5000;
 // Ignore data left over from an earlier session (e.g. last week's final).
 const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 const PICKING_PHASES = ["characters", "stages"];
+// From character select in game 1 until the set is won.
+const SET_PHASES = [...PICKING_PHASES, "playing"];
 const FONT = 'Metropolis, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
 const characterIcon = (name) => counterpicks.characters[name]?.image;
@@ -227,16 +229,18 @@ const StreamOverlay = () => {
   const current = isFresh && state.players?.length === 2 ? state : null;
   const showingPick = useShowingPick(current);
 
-  const charactersVisible = Boolean(current) && (PICKING_PHASES.includes(current.phase) || showingPick);
+  const charactersVisible = Boolean(current) && SET_PHASES.includes(current.phase);
   const gridVisible = Boolean(current) && (current.phase === "stages" || showingPick);
   const characterState = useLastWhile(current, charactersVisible);
   const gridState = useLastWhile(current, gridVisible);
 
-  const sides = characterState
-    ? swap
-      ? [characterState.players[1], characterState.players[0]]
-      : characterState.players
-    : [];
+  // Between games a player has no pick until they choose again, so keep
+  // showing the character they played last game.
+  const characterFor = (slot) => {
+    const games = characterState?.games ?? [];
+    return characterState?.players[slot]?.character ?? games[games.length - 1]?.characters?.[slot] ?? null;
+  };
+  const sides = characterState ? (swap ? [characterFor(1), characterFor(0)] : [characterFor(0), characterFor(1)]) : [];
 
   return (
     // Outer box takes the scaled size so preview mode doesn't scroll.
@@ -266,8 +270,8 @@ const StreamOverlay = () => {
         )}
         {characterState && (
           <Fade visible={charactersVisible}>
-            {sides.map((player, i) => (
-              <CharacterUnderName key={i} name={player.character} box={NAME_BOXES[i]} />
+            {sides.map((character, i) => (
+              <CharacterUnderName key={i} name={character} box={NAME_BOXES[i]} />
             ))}
           </Fade>
         )}
