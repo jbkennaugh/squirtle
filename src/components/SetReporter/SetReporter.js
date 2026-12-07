@@ -5,6 +5,8 @@ import Counterpick from "../Counterpick/Counterpick";
 import WinReporter from "../WinReporter/WinReporter";
 import * as queries from "../../util/queries";
 import { useNavigate } from "react-router-dom";
+import { buildStreamSnapshot } from "../../util/streamSnapshot";
+import { publishStreamState } from "../../util/streamState";
 
 const SetReporter = ({ set }) => {
   const navigate = useNavigate();
@@ -19,6 +21,8 @@ const SetReporter = ({ set }) => {
   const [previousGameData, setPreviousGameData] = useState();
   const [confirmedGamesData, updateConfirmedGamesData] = useState([]);
   const [selectedStage, setSelectedStage] = useState();
+  const [charactersChosen, setCharactersChosen] = useState(false);
+  const [bannedStages, setBannedStages] = useState([]);
   const [setReported, isSetReported] = useState(false);
   const [characters, setCharacters] = useState({
     player1: [],
@@ -35,6 +39,37 @@ const SetReporter = ({ set }) => {
       setP2Name(set.slots[1].entrant.participants[0].gamerTag);
     }
   }, []);
+
+  // Push everything the stream overlay shows whenever any of it changes.
+  useEffect(() => {
+    if (!set) return;
+    publishStreamState(
+      buildStreamSnapshot({
+        set,
+        bestOf,
+        gameNumber,
+        wins: [player1Wins, player2Wins],
+        characters,
+        charactersChosen,
+        counterpickDone,
+        bannedStages,
+        selectedStage,
+        confirmedGamesData,
+      })
+    );
+  }, [
+    set,
+    bestOf,
+    gameNumber,
+    player1Wins,
+    player2Wins,
+    characters,
+    charactersChosen,
+    counterpickDone,
+    bannedStages,
+    selectedStage,
+    confirmedGamesData,
+  ]);
 
   useEffect(() => {
     if (Object.keys(setData).length !== 0) {
@@ -58,6 +93,8 @@ const SetReporter = ({ set }) => {
       setGameWinner(null);
       setCounterpickDone(false);
       setSelectedStage(null);
+      setCharactersChosen(false);
+      setBannedStages([]);
       const maxWins = Math.ceil(bestOf / 2);
       const setData = {
         setId: set.id,
@@ -82,6 +119,8 @@ const SetReporter = ({ set }) => {
     if (bestOf) {
       setCounterpickDone(false);
       setSelectedStage(null);
+      setCharactersChosen(false);
+      setBannedStages([]);
     } else {
       navigate("/streamQueue");
     }
@@ -186,6 +225,10 @@ const SetReporter = ({ set }) => {
                     setSelectedStage={setSelectedStage}
                     characters={characters}
                     setCharacters={setCharacters}
+                    charactersChosen={charactersChosen}
+                    setCharactersChosen={setCharactersChosen}
+                    bannedStages={bannedStages}
+                    setBannedStages={setBannedStages}
                     previousGameData={previousGameData}
                     setPreviousGameData={setPreviousGameData}
                     bestOf={bestOf}

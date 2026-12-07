@@ -1,14 +1,18 @@
 import "./App.css";
 import Login from "./components/Login/Login";
 import SetReporter from "./components/SetReporter/SetReporter";
+import StreamOverlay from "./components/StreamOverlay/StreamOverlay";
 import StreamQueue from "./components/StreamQueue/StreamQueue";
 import TournamentList from "./components/TournamentList/TournamentList";
+import { demoSet } from "./data/demoSet";
 
 import Cookies from "js-cookie";
 import { useEffect, useState } from "react";
 import { Route, Routes, useNavigate } from "react-router-dom";
 import { navigateTo } from "./util/navigate";
 import { markSetInProgress } from "./util/queries";
+
+const isDevelopment = process.env.NODE_ENV === "development";
 
 function App() {
   const navigate = useNavigate();
@@ -22,8 +26,9 @@ function App() {
   }, [selectedSet]);
 
   useEffect(() => {
-    // attempt at forcing fullscreen
-    document.querySelector("body").requestFullscreen();
+    // attempt at forcing fullscreen (not on the OBS overlay page)
+    if (window.location.pathname === "/overlay") return;
+    document.querySelector("body").requestFullscreen()?.catch(() => {});
   }, []);
 
   const logout = () => {
@@ -55,6 +60,11 @@ function App() {
           }
         />
         <Route path="/setReporter" element={<SetReporter set={selectedSet} />} />
+        <Route path="/overlay" element={<StreamOverlay />} />
+        {isDevelopment && (
+          // Local only: run through a pretend set without touching start.gg.
+          <Route path="/demo" element={<SetReporter set={demoSet} />} />
+        )}
       </Routes>
     </div>
   );

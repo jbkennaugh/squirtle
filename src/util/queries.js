@@ -1,5 +1,6 @@
 import Cookies from "js-cookie";
 import queries from "../data/all-queries.json";
+import { DEMO_SET_ID } from "../data/demoSet";
 
 const isTestMode = process.env.REACT_APP_TEST_MODE;
 const apiKey = Cookies.get("access_token");
@@ -248,6 +249,10 @@ export async function getTournamentsWithAdmin() {
 
 // returns a list of tournaments where the current user is either admin or organiser
 export async function reportSet(setData) {
+  if (setData.setId === DEMO_SET_ID) {
+    console.log("Demo set: not sending to start.gg");
+    return;
+  }
   await fetch(url, {
     method: "POST",
     headers: headers,
@@ -268,6 +273,10 @@ export async function reportSet(setData) {
 
 // marks a set as in progress - useful if you want to see which set is being reported by if it is underway
 export async function markSetInProgress(setId) {
+  if (setId === DEMO_SET_ID) {
+    console.log("Demo set: not sending to start.gg");
+    return;
+  }
   await fetch(url, {
     method: "POST",
     headers: headers,
@@ -286,6 +295,10 @@ export async function markSetInProgress(setId) {
 
 // resets a set and all associated data
 export async function resetSet(setId) {
+  if (setId === DEMO_SET_ID) {
+    console.log("Demo set: not sending to start.gg");
+    return;
+  }
   await fetch(url, {
     method: "POST",
     headers: headers,

@@ -27,3 +27,6 @@ yarn-debug.log*
 yarn-error.log*
 
 .vercel
+
+# firebase emulators (npm run emulators)
+*-debug.log
