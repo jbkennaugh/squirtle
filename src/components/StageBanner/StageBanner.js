@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { stageImages } from "./stages";
+import { banCount } from "../../util/stageBanRules";
 import "./StageBanner.css";
 
 const BanCross = () => (
@@ -8,8 +9,7 @@ const BanCross = () => (
   </svg>
 );
 
-const StageBanner = ({ gameNumber, stages, setSelectedStage }) => {
-  const [bannedStages, setBannedStages] = useState([]);
+const StageBanner = ({ gameNumber, stages, setSelectedStage, bannedStages, setBannedStages }) => {
   const [isGentleman, setGentleman] = useState(false);
 
   const handleStageSelection = (stage) => {
@@ -20,21 +20,11 @@ const StageBanner = ({ gameNumber, stages, setSelectedStage }) => {
         setSelectedStage(stage);
         setGentleman(false);
       } else {
-        const newBannedStages = [...bannedStages, stage];
-        if (gameNumber === 1) {
-          if (bannedStages.length < 7) {
-            setBannedStages(newBannedStages);
-          } else {
-            setSelectedStage(stage);
-            setGentleman(false);
-          }
+        if (bannedStages.length < banCount(gameNumber)) {
+          setBannedStages([...bannedStages, stage]);
         } else {
-          if (bannedStages.length <= 2) {
-            setBannedStages(newBannedStages);
-          } else {
-            setSelectedStage(stage);
-            setGentleman(false);
-          }
+          setSelectedStage(stage);
+          setGentleman(false);
         }
       }
     }

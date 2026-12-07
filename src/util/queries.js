@@ -1,5 +1,6 @@
 import Cookies from "js-cookie";
 import queries from "../data/all-queries.json";
+import { DEMO_SET_ID } from "../data/demoSet";
 
 const isTestMode = process.env.REACT_APP_TEST_MODE;
 const url = "https://api.start.gg/gql/alpha";
@@ -213,6 +214,10 @@ async function getTournamentEventsByRole(role) {
 
 // returns a list of tournaments where the current user is either admin or organiser
 export async function reportSet(setData) {
+  if (setData.setId === DEMO_SET_ID) {
+    console.log("Demo set: not sending to start.gg");
+    return;
+  }
   await fetch(url, {
     method: "POST",
     headers: authHeaders(),
@@ -266,6 +271,10 @@ export async function isTournamentStaff(tournamentId) {
 // can report but can't see a tournament's admin list), so a refusal here is
 // how the app finds out the user can't report this set.
 export async function markSetInProgress(setId) {
+  if (setId === DEMO_SET_ID) {
+    console.log("Demo set: not sending to start.gg");
+    return { ok: true };
+  }
   let data;
   try {
     const response = await fetch(url, {
@@ -296,6 +305,10 @@ export async function markSetInProgress(setId) {
 
 // resets a set and all associated data
 export async function resetSet(setId) {
+  if (setId === DEMO_SET_ID) {
+    console.log("Demo set: not sending to start.gg");
+    return;
+  }
   await fetch(url, {
     method: "POST",
     headers: authHeaders(),

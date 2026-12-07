@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "stream": {
+      "current": {
+        ".read": true,
+        ".write": "auth != null",
+        ".validate": "!newData.exists() || newData.hasChildren(['setId', 'phase', 'players'])"
+      }
+    }
+  }
+}
