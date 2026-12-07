@@ -1,5 +1,5 @@
 import Cookies from "js-cookie";
-import { getTournamentsWithAdmin, markSetInProgress } from "./queries";
+import { getTournamentsWithAdmin, isTournamentStaff, markSetInProgress } from "./queries";
 
 const respond = (data) => Promise.resolve({ json: () => Promise.resolve(data) });
 const tournaments = (...nodes) => ({ data: { user: { tournaments: { nodes } } } });
@@ -79,5 +79,32 @@ describe("markSetInProgress", () => {
   test("no connection is a refusal too", async () => {
     global.fetch = jest.fn(() => Promise.reject(new TypeError("Failed to fetch")));
     expect((await markSetInProgress(123)).ok).toBe(false);
+  });
+});
+
+describe("isTournamentStaff", () => {
+  // Pages of tournament ids per view, as start.gg would return them.
+  const views = { admin: [["t1", "t2"], ["t3"]], organizing: [["t9"]] };
+  beforeEach(() => {
+    global.fetch = jest.fn((url, options) => {
+      const { role, page } = JSON.parse(options.body).variables;
+      const pages = views[role];
+      return respond({
+        data: { user: { tournaments: { pageInfo: { totalPages: pages.length }, nodes: pages[page - 1].map((id) => ({ id })) } } },
+      });
+    });
+  });
+
+  test("finds tournaments on any page of the admin view", async () => {
+    expect(await isTournamentStaff("t3")).toBe(true);
+  });
+
+  test("also checks the organizing view", async () => {
+    expect(await isTournamentStaff("t9")).toBe(true);
+  });
+
+  test("false for tournaments the user isn't staff on", async () => {
+    expect(await isTournamentStaff("genesis")).toBe(false);
+    expect(global.fetch).toHaveBeenCalledTimes(3); // admin pages 1-2, organizing page 1
   });
 });

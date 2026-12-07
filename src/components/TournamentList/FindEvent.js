@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getEvent } from "../../util/queries";
+import { getEvent, isTournamentStaff } from "../../util/queries";
 
 const InfoTip = ({ label, children }) => {
   const [open, setOpen] = useState(false);
@@ -71,7 +71,7 @@ const LinkExample = ({ highlight }) => {
 const FindEvent = ({ onFound }) => {
   const [tournamentName, setTournamentName] = useState("");
   const [eventName, setEventName] = useState("");
-  const [status, setStatus] = useState("idle"); // idle | searching | notFound | error
+  const [status, setStatus] = useState("idle"); // idle | searching | notFound | notStaff | error
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -87,9 +87,12 @@ const FindEvent = ({ onFound }) => {
         setStatus("notFound");
         return;
       }
-      // Whether the user can report here is checked when they pick a set:
-      // start.gg doesn't say in advance (reporter-only staff can't even see
-      // the tournament's admin list).
+      // The stream queue is public, so check the user is on this tournament's
+      // staff before showing it. (Picking a set checks again with start.gg.)
+      if (!(await isTournamentStaff(found.tournament.id))) {
+        setStatus("notStaff");
+        return;
+      }
       setStatus("idle");
       onFound({
         id: found.tournament.id,
@@ -146,6 +149,9 @@ const FindEvent = ({ onFound }) => {
         <p className="mt-4 text-center text-xl text-red-400">
           Couldn't find that event on start.gg. Check both names match the link.
         </p>
+      )}
+      {status === "notStaff" && (
+        <p className="mt-4 text-center text-xl text-red-400">You don't have admin access to this tournament</p>
       )}
       {status === "error" && (
         <p className="mt-4 text-center text-xl text-red-400">

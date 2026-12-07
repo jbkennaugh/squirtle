@@ -232,6 +232,35 @@ export async function reportSet(setData) {
 }
 
 // marks a set as in progress - useful if you want to see which set is being reported by if it is underway
+// Whether the user is on the staff of a tournament, in any role that can
+// report sets. start.gg has no "can I report here?" field and hides a
+// tournament's admin list from staff below admin, but its "admin" tournament
+// view lists every tournament the user is staff on, including those below
+// admin (managers, reporters).
+export async function isTournamentStaff(tournamentId) {
+  for (const role of ["admin", "organizing"]) {
+    for (let page = 1; ; page++) {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          query: queries.staffTournamentIds,
+          // Ids only, so a big page is cheap: one request covers most users.
+          variables: { userId: Cookies.get("user_id"), role, page, perPage: 500 },
+        }),
+      });
+      const data = await response.json();
+      const tournaments = data.data?.user?.tournaments;
+      if (!tournaments) {
+        throw new Error(data.message || data.errors?.[0]?.message || "start.gg request failed");
+      }
+      if (tournaments.nodes.some((t) => String(t.id) === String(tournamentId))) return true;
+      if (page >= (tournaments.pageInfo?.totalPages ?? 1)) break;
+    }
+  }
+  return false;
+}
+
 // Returns start.gg's answer: { ok: true } or { ok: false, message }.
 // start.gg has no "may this user report here?" field (reporter-only staff
 // can report but can't see a tournament's admin list), so a refusal here is

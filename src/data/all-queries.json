@@ -8,5 +8,6 @@
   "tournamentsByRole": "query TournamentsByRole($userId: ID!, $role: String!) {user(id: $userId) {tournaments(query: {filter: {tournamentView:$role upcoming: true}}) {nodes {id name slug events {id name slug} }}}}",
   "reportSet": "mutation reportSet($setId: ID!, $winnerId: ID, $gameData: [BracketSetGameDataInput]) {reportBracketSet(setId: $setId, winnerId: $winnerId, gameData: $gameData) {id state}}",
   "markSetInProgress": "mutation markSetInProgress($setId: ID!) {markSetInProgress(setId: $setId) {id}}",
-  "resetSet": "mutation resetSet($setId: ID!) {resetSet(setId: $setId) {id}}"
+  "resetSet": "mutation resetSet($setId: ID!) {resetSet(setId: $setId) {id}}",
+  "staffTournamentIds": "query StaffTournamentIds($userId: ID!, $role: String!, $page: Int, $perPage: Int) {user(id: $userId) {tournaments(query: {page: $page, perPage: $perPage, filter: {tournamentView: $role}}) {pageInfo {totalPages} nodes {id}}}}"
 }

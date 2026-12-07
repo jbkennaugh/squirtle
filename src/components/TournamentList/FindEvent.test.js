@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import FindEvent from "./FindEvent";
-import { getEvent } from "../../util/queries";
+import { getEvent, isTournamentStaff } from "../../util/queries";
 
-jest.mock("../../util/queries", () => ({ getEvent: jest.fn() }));
+jest.mock("../../util/queries", () => ({ getEvent: jest.fn(), isTournamentStaff: jest.fn() }));
 
 const found = () => ({
   id: "e1",
@@ -16,8 +16,9 @@ const search = async (tournament, event) => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Find" })));
 };
 
-test("opens the event, using a tidied-up slug", async () => {
+test("opens events the user is staff on, using a tidied-up slug", async () => {
   getEvent.mockResolvedValue(found());
+  isTournamentStaff.mockResolvedValue(true);
   const onFound = jest.fn();
   render(<FindEvent onFound={onFound} />);
   await search("  Genesis-X4 ", "Ultimate-Singles");
@@ -35,4 +36,15 @@ test("says when the event doesn't exist", async () => {
   render(<FindEvent onFound={jest.fn()} />);
   await search("nope", "nothing");
   expect(screen.getByText(/Couldn't find that event/)).toBeTruthy();
+});
+
+test("doesn't open tournaments the user isn't staff on", async () => {
+  getEvent.mockResolvedValue(found());
+  isTournamentStaff.mockResolvedValue(false);
+  const onFound = jest.fn();
+  render(<FindEvent onFound={onFound} />);
+  await search("genesis-x4", "ultimate-singles");
+  expect(isTournamentStaff).toHaveBeenCalledWith("t1");
+  expect(onFound).not.toHaveBeenCalled();
+  expect(screen.getByText("You don't have admin access to this tournament")).toBeTruthy();
 });
