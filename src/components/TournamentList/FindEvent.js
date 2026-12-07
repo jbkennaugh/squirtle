@@ -49,7 +49,7 @@ const Field = ({ id, label, tip, value, onChange, placeholder }) => (
       autoCapitalize="none"
       autoCorrect="off"
       spellCheck={false}
-      className="w-full min-w-0 rounded-lg border-2 border-mpprimarydark bg-gray-800 px-4 py-3 text-2xl text-white placeholder-gray-500 outline-none focus:border-mpprimary"
+      className="w-full min-w-0 rounded-lg border-2 border-mpprimarydark bg-gray-800 px-4 py-3 text-xl text-white placeholder-gray-500 outline-none focus:border-mpprimary"
     />
   </div>
 );
@@ -103,13 +103,14 @@ const FindEvent = ({ onFound }) => {
   return (
     <form onSubmit={handleSubmit} className="mt-10 mb-32 rounded-lg border-2 border-mpprimarydark p-6">
       <h2 className="mb-5 text-center text-3xl text-mpprimary">Manual find</h2>
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Side by side on tablets and up; stacked on phone-width screens. */}
+      <div className="grid gap-4 md:grid-cols-2">
         <Field
           id="find-tournament"
           label="Tournament"
           value={tournamentName}
           onChange={setTournamentName}
-          placeholder="e.g. genesis-x4"
+          placeholder="genesis-x4"
           tip={
             <>
               The tournament name can be found in the link after <b className="text-white">/tournament/</b>
@@ -122,7 +123,7 @@ const FindEvent = ({ onFound }) => {
           label="Event"
           value={eventName}
           onChange={setEventName}
-          placeholder="e.g. ultimate-singles"
+          placeholder="ultimate-singles"
           tip={
             <>
               The event name can be found in the link after <b className="text-white">/event/</b>
