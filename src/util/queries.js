@@ -2,24 +2,21 @@ import Cookies from "js-cookie";
 import queries from "../data/all-queries.json";
 
 const isTestMode = process.env.REACT_APP_TEST_MODE;
-const apiKey = Cookies.get("access_token");
 const url = "https://api.start.gg/gql/alpha";
-const headers = {
+
+// Read the token on every request. The login page sets the cookie after this
+// module has loaded, so a copy taken at load time would be missing.
+const authHeaders = () => ({
   "content-type": "application/json",
   Accept: "application/json",
-  Authorization: "Bearer " + apiKey,
-};
+  Authorization: "Bearer " + Cookies.get("access_token"),
+});
 
 //--------------------------------------------------- QUERIES ----------------------------------------------------------------
 export async function getCurrentUser() {
-  const accessToken = Cookies.get("access_token");
   return await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Accept: "application/json",
-      Authorization: "Bearer " + accessToken,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.currentUser,
     }),
@@ -41,11 +38,7 @@ export async function getEvent(eventSlug) {
   const event = {};
   await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Accept: "application/json",
-      Authorization: "Bearer " + apiKey,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.event,
       variables: {
@@ -59,6 +52,7 @@ export async function getEvent(eventSlug) {
       event.id = locatedEvent?.id;
       event.name = locatedEvent?.name;
       event.tournament = {
+        id: locatedEvent?.tournament?.id,
         name: locatedEvent?.tournament?.name,
         slug: locatedEvent?.tournament?.slug,
       };
@@ -71,7 +65,7 @@ export async function getPhaseId(tournamentName, eventName) {
   let phaseId;
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.phaseId,
       variables: {
@@ -89,11 +83,7 @@ export async function getPhaseId(tournamentName, eventName) {
 export async function getAllSetsByEvent(eventId) {
   await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      Accept: "application/json",
-      Authorization: "Bearer " + apiKey,
-    },
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.sets,
       variables: {
@@ -116,7 +106,7 @@ export async function getAllSetsByEvent(eventId) {
 export async function getStandingsByEvent(eventId) {
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.standings,
       variables: {
@@ -135,7 +125,7 @@ export async function getStreamQueueByEvent(slug, eventId) {
 
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.streamQueue,
       variables: {
@@ -162,86 +152,61 @@ export async function getTournamentsWithAdmin() {
       {
         id: "tournament1",
         name: "Tournament 1",
-        event: { name: "Ultimate Singles" },
+        event: { id: "event1", name: "Ultimate Singles", slug: "" },
         slug: "",
       },
       {
         id: "tournament2",
         name: "Tournament 2",
-        event: { name: "Ultimate Doubles" },
+        event: { id: "event2", name: "Ultimate Doubles", slug: "" },
         slug: "",
       },
     ];
   }
 
-  let tournaments = [];
-  const USER_ID = Cookies.get("user_id");
+  const [admin, organizing] = await Promise.all([
+    getTournamentEventsByRole("admin"),
+    getTournamentEventsByRole("organizing"),
+  ]);
+  // A user can be both admin and organiser of the same tournament, so list
+  // each event once.
+  const byEventId = new Map();
+  [...admin, ...organizing].forEach((entry) => {
+    if (!byEventId.has(entry.event.id)) byEventId.set(entry.event.id, entry);
+  });
+  return [...byEventId.values()];
+}
 
-  await fetch(url, {
+// One entry per event in the tournaments where the user has `role`.
+async function getTournamentEventsByRole(role) {
+  const response = await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.tournamentsByRole,
       variables: {
-        userId: USER_ID,
-        role: "admin",
+        userId: Cookies.get("user_id"),
+        role,
       },
     }),
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      data.data.user.tournaments.nodes.forEach((tournament) => {
-        tournament.events.forEach((event) => {
-          const eventData = {
-            id: tournament.id,
-            name: tournament.name,
-            slug: tournament.slug,
-            event: {
-              id: event.id,
-              name: event.name,
-              slug: event.slug,
-            },
-          };
-          tournaments.push(eventData);
-        });
-      });
-    });
-
-  await fetch(url, {
-    method: "POST",
-    headers: headers,
-    body: JSON.stringify({
-      query: queries.tournamentsByRole,
-      variables: {
-        userId: USER_ID,
-        role: "organizing",
+  });
+  const data = await response.json();
+  const nodes = data.data?.user?.tournaments?.nodes;
+  if (!nodes) {
+    throw new Error(data.message || data.errors?.[0]?.message || "start.gg request failed");
+  }
+  return nodes.flatMap((tournament) =>
+    tournament.events.map((event) => ({
+      id: tournament.id,
+      name: tournament.name,
+      slug: tournament.slug,
+      event: {
+        id: event.id,
+        name: event.name,
+        slug: event.slug,
       },
-    }),
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      data.data.user.tournaments.nodes.forEach((tournament) => {
-        tournament.events.forEach((event) => {
-          const eventData = {
-            id: tournament.id,
-            name: tournament.name,
-            slug: tournament.slug,
-            event: {
-              id: event.id,
-              name: event.name,
-              slug: event.slug,
-            },
-          };
-          if (
-            !tournaments.find((tournament) => tournament.eventId === event.id)
-          ) {
-            tournaments.push(eventData);
-          }
-        });
-      });
-    });
-
-  return tournaments;
+    }))
+  );
 }
 
 //--------------------------------------------------- MUTATIONS ----------------------------------------------------------------
@@ -250,7 +215,7 @@ export async function getTournamentsWithAdmin() {
 export async function reportSet(setData) {
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.reportSet,
       variables: {
@@ -270,7 +235,7 @@ export async function reportSet(setData) {
 export async function markSetInProgress(setId) {
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.markSetInProgress,
       variables: {
@@ -288,7 +253,7 @@ export async function markSetInProgress(setId) {
 export async function resetSet(setId) {
   await fetch(url, {
     method: "POST",
-    headers: headers,
+    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.resetSet,
       variables: {
@@ -317,7 +282,7 @@ export function getWeeklyName() {
 // export async function updateSeeding(phaseId, seedMapping) {
 //   await fetch(url, {
 //     method: "POST",
-//     headers: headers,
+//     headers: authHeaders(),
 //     body: JSON.stringify({
 //       query: mutations.updateSeeding,
 //       variables: {

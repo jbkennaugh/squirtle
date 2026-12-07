@@ -1,4 +1,3 @@
-import { intervalCollection } from "time-events-manager";
 import Cookies from "js-cookie";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -6,17 +5,49 @@ import { useNavigate } from "react-router-dom";
 import { isTokenExpired } from "../../util/authentication";
 import { getTournamentsWithAdmin } from "../../util/queries";
 import { navigateTo } from "../../util/navigate";
+import FindEvent from "./FindEvent";
 
 const TournamentList = ({ setSelectedTournament, logout }) => {
   const navigate = useNavigate();
   const [isLoading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [tournaments, updateTournaments] = useState();
 
+  // Load once, then refresh every 10 seconds while this page is open. The
+  // interval is cleared on leaving so the stream queue can start its own.
   useEffect(() => {
-    isTokenExpired().then((isExpired) =>
-      isExpired ? navigateTo(navigate, "/login") : init()
-    );
-  });
+    let cancelled = false;
+    let refresh;
+    const load = () =>
+      getTournamentsWithAdmin()
+        .then((list) => {
+          if (cancelled) return;
+          updateTournaments(list);
+          setLoadFailed(false);
+        })
+        .catch((err) => {
+          console.error("Couldn't load tournaments", err);
+          if (!cancelled) setLoadFailed(true);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+
+    isTokenExpired().then((isExpired) => {
+      if (cancelled) return;
+      if (isExpired) {
+        navigateTo(navigate, "/login");
+        return;
+      }
+      load();
+      refresh = setInterval(load, 10 * 1000);
+    });
+
+    return () => {
+      cancelled = true;
+      clearInterval(refresh);
+    };
+  }, [navigate]);
 
   const handleTournamentSelection = (tournament) => {
     console.log("tournament selected", tournament);
@@ -24,23 +55,6 @@ const TournamentList = ({ setSelectedTournament, logout }) => {
       setSelectedTournament(tournament);
       Cookies.set("selected_event_slug", tournament.event.slug);
       navigateTo(navigate, "/streamQueue");
-    }
-  };
-
-  const init = () => {
-    if (!tournaments) {
-      getTournamentsWithAdmin().then((tournaments) => {
-        updateTournaments(tournaments);
-        setLoading(false);
-      });
-    }
-    if (intervalCollection.getAll().length === 0) {
-      // updates tournaments every 10 seconds - check ensures it isn't added many times
-      setInterval(() => {
-        getTournamentsWithAdmin().then((tournaments) => {
-          updateTournaments(tournaments);
-        });
-      }, 10 * 1000);
     }
   };
 
@@ -68,9 +82,11 @@ const TournamentList = ({ setSelectedTournament, logout }) => {
           <h1 className="text-4xl py-5 text-center text-white">
             Loading tournaments...
           </h1>
-        ) : tournaments == null ? (
+        ) : !tournaments?.length ? (
           <h1 className="text-4xl py-5 text-center text-white">
-            No tournaments with admin for current user.
+            {loadFailed
+              ? "Couldn't load your tournaments from start.gg. Try logging out and back in."
+              : "No tournaments with admin for current user."}
           </h1>
         ) : (
           tournaments.map((tournament) => {
@@ -80,7 +96,7 @@ const TournamentList = ({ setSelectedTournament, logout }) => {
                   "stream-set py-5 my-3 rounded-lg flex flex-col text-center space-y-5 border-4 border-transparent text-mpsecondary bg-mpprimary hover:border-mpprimarydark hover:cursor-pointer"
                 }
                 onClick={() => handleTournamentSelection(tournament)}
-                key={`${tournament.name}-${tournament.event.name}`}
+                key={tournament.event.id}
               >
                 <div className="round text-3xl">{`${tournament.name}`}</div>
                 <div className="flex justify-around pb-5">
@@ -93,6 +109,7 @@ const TournamentList = ({ setSelectedTournament, logout }) => {
           })
         )}
       </ul>
+      <FindEvent onFound={handleTournamentSelection} />
     </div>
   );
 };
