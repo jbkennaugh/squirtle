@@ -1,4 +1,5 @@
 import "./App.css";
+import FullscreenButton from "./components/FullscreenButton/FullscreenButton";
 import Login from "./components/Login/Login";
 import SetReporter from "./components/SetReporter/SetReporter";
 import StreamQueue from "./components/StreamQueue/StreamQueue";
@@ -21,11 +22,6 @@ function App() {
     }
   }, [selectedSet]);
 
-  useEffect(() => {
-    // attempt at forcing fullscreen
-    document.querySelector("body").requestFullscreen();
-  }, []);
-
   const logout = () => {
     console.log("Logging out");
     Object.keys(Cookies.get()).forEach((cookie) => Cookies.remove(cookie));
@@ -34,6 +30,7 @@ function App() {
 
   return (
     <div className="App">
+      <FullscreenButton />
       <Routes>
         <Route path="/login" Component={Login} />
         <Route

@@ -24,7 +24,7 @@ const InfoTip = ({ label, children }) => {
       {open && (
         <span
           role="tooltip"
-          className="absolute z-10 bottom-full left-1/2 -translate-x-1/2 mb-2 w-96 rounded-lg border-2 border-mpprimarydark bg-gray-800 p-4 text-lg font-normal text-mpprimary shadow-xl"
+          className="absolute z-10 bottom-full left-1/2 -translate-x-1/2 mb-2 w-96 max-w-[80vw] rounded-lg border-2 border-mpprimarydark bg-gray-800 p-4 text-lg font-normal text-mpprimary shadow-xl"
         >
           {children}
         </span>
@@ -34,7 +34,7 @@ const InfoTip = ({ label, children }) => {
 };
 
 const Field = ({ id, label, tip, value, onChange, placeholder }) => (
-  <div className="flex-1 flex flex-col gap-2">
+  <div className="flex min-w-0 flex-col gap-2">
     <div className="flex items-center gap-2">
       <label htmlFor={id} className="text-2xl text-mpprimary">
         {label}
@@ -49,7 +49,7 @@ const Field = ({ id, label, tip, value, onChange, placeholder }) => (
       autoCapitalize="none"
       autoCorrect="off"
       spellCheck={false}
-      className="rounded-lg border-2 border-mpprimarydark bg-gray-800 px-4 py-3 text-2xl text-white placeholder-gray-500 outline-none focus:border-mpprimary"
+      className="w-full min-w-0 rounded-lg border-2 border-mpprimarydark bg-gray-800 px-4 py-3 text-2xl text-white placeholder-gray-500 outline-none focus:border-mpprimary"
     />
   </div>
 );
@@ -103,7 +103,7 @@ const FindEvent = ({ onFound }) => {
   return (
     <form onSubmit={handleSubmit} className="mt-10 mb-32 rounded-lg border-2 border-mpprimarydark p-6">
       <h2 className="mb-5 text-center text-3xl text-mpprimary">Can't see your tournament?</h2>
-      <div className="flex items-end gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field
           id="find-tournament"
           label="Tournament"
@@ -132,14 +132,14 @@ const FindEvent = ({ onFound }) => {
             </>
           }
         />
-        <button
-          type="submit"
-          disabled={status === "searching" || !tournamentName.trim() || !eventName.trim()}
-          className="rounded-lg border border-mpprimary bg-mpprimary px-8 py-3 text-2xl text-mpsecondary disabled:opacity-50"
-        >
-          {status === "searching" ? "Finding…" : "Find"}
-        </button>
       </div>
+      <button
+        type="submit"
+        disabled={status === "searching" || !tournamentName.trim() || !eventName.trim()}
+        className="mt-4 w-full rounded-lg border border-mpprimary bg-mpprimary px-8 py-3 text-2xl text-mpsecondary disabled:opacity-50"
+      >
+        {status === "searching" ? "Finding…" : "Find"}
+      </button>
       {status === "notFound" && (
         <p className="mt-4 text-center text-xl text-red-400">
           Couldn't find that event on start.gg. Check both names match the link.
