@@ -1,5 +1,5 @@
 import Cookies from "js-cookie";
-import { getTournamentsWithAdmin } from "./queries";
+import { getEvent, getTournamentsWithAdmin } from "./queries";
 
 const respond = (data) => Promise.resolve({ json: () => Promise.resolve(data) });
 const tournaments = (...nodes) => ({ data: { user: { tournaments: { nodes } } } });
@@ -50,4 +50,20 @@ test("sends the token that's in the cookie at request time, not at page load", a
 test("rejects instead of hanging when start.gg refuses the request", async () => {
   global.fetch = jest.fn(() => respond({ success: false, message: "Invalid authentication token" }));
   await expect(getTournamentsWithAdmin()).rejects.toThrow("Invalid authentication token");
+});
+
+describe("getEvent admin check", () => {
+  const eventWithAdmins = (admins) => ({
+    data: { event: { id: "e1", name: "Ultimate", tournament: { id: "t1", name: "T1", slug: "tournament/t1", admins } } },
+  });
+
+  test("is admin when start.gg returns the tournament's admin list", async () => {
+    global.fetch = jest.fn(() => respond(eventWithAdmins([{ id: 1 }, { id: 2 }])));
+    expect((await getEvent("tournament/t1/event/ultimate")).tournament.isAdmin).toBe(true);
+  });
+
+  test("isn't admin when the admin list is hidden (null)", async () => {
+    global.fetch = jest.fn(() => respond(eventWithAdmins(null)));
+    expect((await getEvent("tournament/t1/event/ultimate")).tournament.isAdmin).toBe(false);
+  });
 });

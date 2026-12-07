@@ -55,6 +55,9 @@ export async function getEvent(eventSlug) {
         id: locatedEvent?.tournament?.id,
         name: locatedEvent?.tournament?.name,
         slug: locatedEvent?.tournament?.slug,
+        // start.gg only shows a tournament's admin list to its admins (it's
+        // null for everyone else), so this says whether we can report sets.
+        isAdmin: Array.isArray(locatedEvent?.tournament?.admins),
       };
     });
   return event;
