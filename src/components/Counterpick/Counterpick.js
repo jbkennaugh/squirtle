@@ -5,6 +5,14 @@ import StageBanner from "../StageBanner/StageBanner";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 
+// Copies rather than mutates, so SetReporter re-renders (and the stream
+// overlay updates) as soon as a character is picked.
+const withPick = (picks, index, character) => {
+  const next = [...picks];
+  next[index] = character;
+  return next;
+};
+
 const Counterpick = ({
   set,
   gameNumber,
@@ -13,6 +21,10 @@ const Counterpick = ({
   setSelectedStage,
   characters,
   setCharacters,
+  charactersChosen,
+  setCharactersChosen,
+  bannedStages,
+  setBannedStages,
   previousGameData,
   setPreviousGameData,
   bestOf,
@@ -22,24 +34,19 @@ const Counterpick = ({
   const [character1, setCharacter1] = useState();
   const [character2, setCharacter2] = useState();
   const [stages] = useState(counterpicks.stages);
-  const [charactersChosen, setCharChosen] = useState(false);
   const [player1Name] = useState(set.slots[0].entrant.participants[0].gamerTag);
   const [player2Name] = useState(set.slots[1].entrant.participants[0].gamerTag);
   const allCharacters = Object.entries(counterpicks.characters).sort((a, b) => {
     return a[1].order - b[1].order;
   });
 
-  // prettier-ignore
   useEffect(() => {
-    if (character1 && (character1 !== characters.player1[gameNumber - 1])) {
-      let tempChars = characters;
-      tempChars.player1[gameNumber - 1] = character1;
-      setCharacters(tempChars);
+    const i = gameNumber - 1;
+    if (character1 && character1 !== characters.player1[i]) {
+      setCharacters((prev) => ({ ...prev, player1: withPick(prev.player1, i, character1) }));
     }
-    if (character2 && (character2 !== characters.player2[gameNumber - 1])) {
-      let tempChars = characters;
-      characters.player2[gameNumber - 1] = character2;
-      setCharacters(tempChars);
+    if (character2 && character2 !== characters.player2[i]) {
+      setCharacters((prev) => ({ ...prev, player2: withPick(prev.player2, i, character2) }));
     }
   }, [characters, character1, character2, gameNumber]);
 
@@ -68,7 +75,8 @@ const Counterpick = ({
 
   const handleBackButton = () => {
     if (charactersChosen) {
-      setCharChosen(false);
+      setCharactersChosen(false);
+      setBannedStages([]);
     } else {
       queries.resetSet(set.id).then((res) => console.log(res));
       navigate("/streamQueue");
@@ -78,10 +86,10 @@ const Counterpick = ({
   const handleResetCharacters = () => {
     setCharacter1(null);
     setCharacter2(null);
-    let tempChars = characters;
-    tempChars.player1[gameNumber - 1] = null;
-    tempChars.player2[gameNumber - 1] = null;
-    setCharacters(tempChars);
+    setCharacters((prev) => ({
+      player1: withPick(prev.player1, gameNumber - 1, null),
+      player2: withPick(prev.player2, gameNumber - 1, null),
+    }));
   };
 
   const handleRunback = () => {
@@ -100,7 +108,7 @@ const Counterpick = ({
       characters.player1[gameNumber - 1] &&
       characters.player2[gameNumber - 1]
     ) {
-      setCharChosen(true);
+      setCharactersChosen(true);
     }
   };
 
@@ -184,6 +192,8 @@ const Counterpick = ({
             gameNumber={gameNumber}
             stages={stages}
             setSelectedStage={setSelectedStage}
+            bannedStages={bannedStages}
+            setBannedStages={setBannedStages}
           ></StageBanner>
         )}
       </div>

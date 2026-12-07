@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!--
+  Squirtle stream overlay for OBS, alongside the ivysaur/StreamControl scoreboard.
+
+  1. Copy this file into StreamControl's output folder (SC_MP/browserfiles,
+     next to streamcontrol.xml and Singles_MP.html).
+  2. In OBS add a Browser Source, tick "Local file", pick this file,
+     and set it to 1920 x 1080.
+
+  It shows the hosted squirtle overlay and passes StreamControl's
+  "swap players" checkbox through to it, so both overlays swap together.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Squirtle overlay</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        overflow: hidden;
+      }
+      iframe {
+        border: 0;
+        width: 1920px;
+        height: 1080px;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe id="overlay" allowtransparency="true"></iframe>
+    <script>
+      // Change this if the app moves. For local testing use http://localhost:3000/overlay
+      var OVERLAY_URL = "https://stream-set-reporter.vercel.app/overlay";
+
+      var frame = document.getElementById("overlay");
+      var overlayOrigin = new URL(OVERLAY_URL).origin;
+      var swap = false;
+      frame.src = OVERLAY_URL;
+
+      function sendSwap() {
+        frame.contentWindow.postMessage({ type: "squirtle:swap", swap: swap }, overlayOrigin);
+      }
+
+      // Same file and approach ivysaur's updateBoard.js uses.
+      function readSwap() {
+        var xhr = new XMLHttpRequest();
+        xhr.overrideMimeType("text/xml");
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4 || !xhr.responseXML) return;
+          var tag = xhr.responseXML.getElementsByTagName("swapPlayers")[0];
+          swap = !!tag && tag.textContent.trim() === "1";
+          sendSwap();
+        };
+        xhr.open("GET", "streamcontrol.xml");
+        xhr.send();
+      }
+
+      frame.addEventListener("load", sendSwap);
+      readSwap();
+      setInterval(readSwap, 1000);
+    </script>
+  </body>
+</html>
