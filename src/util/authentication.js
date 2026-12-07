@@ -1,46 +1,75 @@
 import Cookies from "js-cookie";
-import axios from "axios";
 
-export async function isTokenExpired() {
-  if (!Cookies.get("access_token")) {
-    console.log("No access token");
-    return true;
-  }
-  const expiresInSeconds = Cookies.get("expires_in");
-  const startTimeInSeconds = Cookies.get("current_time");
-  const currentTimeInSeconds = new Date().getTime() / 1000;
-  if (currentTimeInSeconds === startTimeInSeconds + expiresInSeconds) {
-    console.log("Token has now expired");
-    return true;
-  }
-  return false;
+// The server side of this is api/index.js: it does the token exchange and
+// refresh with the client secret and keeps the refresh token in an HttpOnly
+// cookie. The page only ever sees the access token and when it expires.
+
+const SCOPES = "user.identity tournament.manager tournament.reporter";
+// Refresh this long before the access token (7 days) actually runs out.
+const REFRESH_EARLY_MS = 60 * 60 * 1000;
+
+const randomState = () => {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+};
+
+// Sends the user to start.gg to log in.
+export function redirectToLogin() {
+  // start.gg passes this back; the server checks it matches before logging in.
+  const state = randomState();
+  Cookies.set("oauth_state", state, { sameSite: "lax", expires: 1 / 144 }); // 10 minutes
+  const params = {
+    response_type: "code",
+    client_id: process.env.REACT_APP_CLIENT_ID,
+    scope: SCOPES,
+    redirect_uri: `${process.env.REACT_APP_BASE_URL}/login_redirect`,
+    state,
+  };
+  // start.gg wants spaces in the scope as %20, which URLSearchParams wouldn't do.
+  const query = Object.entries(params)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join("&");
+  window.location.href = `https://start.gg/oauth/authorize?${query}`;
 }
 
-export async function getAccessToken() {
-  const scopes = "user.identity tournament.manager tournament.reporter";
-  const CLIENT_SECRET = process.env.REACT_APP_CLIENT_SECRET;
-  const CLIENT_ID = process.env.REACT_APP_CLIENT_ID;
-  const REDIRECT_URI = `${process.env.REACT_APP_BASE_URL}/login_redirect`;
+function needsRefresh() {
+  if (!Cookies.get("access_token")) return true;
+  // Logins from before this change have no expiry cookie: use them until
+  // start.gg says they've expired.
+  const expiresAt = Number(Cookies.get("token_expires_at"));
+  return Boolean(expiresAt) && expiresAt - Date.now() < REFRESH_EARLY_MS;
+}
 
-  const REFRESH_TOKEN = Cookies.get("refresh_token");
-  // not yet working
-  if (false) {
-    console.log("Refresh token exists, using to get new access token");
-    const data = {
-      grant_type: "refresh_token",
-      refresh_token: REFRESH_TOKEN,
-      scope: scopes,
-      client_id: CLIENT_ID,
-      client_secret: CLIENT_SECRET,
-      redirect_uri: REDIRECT_URI,
-    };
-    await axios
-      .post("https://api.start.gg/oauth/refresh", data, {
-        "Content-Type": "application/json",
-      })
-      .then((r) => console.log(r));
-  } else {
-    console.log("No refresh token, redirecting to get new token");
-    window.location.href = `http://start.gg/oauth/authorize?response_type=code&client_id=${CLIENT_ID}&scope=${scopes}&redirect_uri=${REDIRECT_URI}&client_secret=${CLIENT_SECRET}`;
+let refreshing = null;
+
+// Asks the server for a new access token using the saved refresh token (it
+// updates the cookies). Resolves true if that worked.
+export function refreshAccessToken() {
+  if (!refreshing) {
+    refreshing = fetch("/refresh_token", { method: "POST", credentials: "same-origin" })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null;
+      });
   }
+  return refreshing;
+}
+
+// Refreshes the login if it's missing or about to run out. Resolves false if
+// there's no usable login, meaning the user has to log in again.
+export async function ensureFreshLogin() {
+  return needsRefresh() ? refreshAccessToken() : true;
+}
+
+// True means the user needs to log in (kept for existing callers).
+export async function isTokenExpired() {
+  return !(await ensureFreshLogin());
+}
+
+export async function logOut() {
+  // The server clears the HttpOnly refresh token, which page scripts can't.
+  await fetch("/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  Object.keys(Cookies.get()).forEach((name) => Cookies.remove(name));
 }

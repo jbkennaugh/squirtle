@@ -1,5 +1,6 @@
 import Cookies from "js-cookie";
 import queries from "../data/all-queries.json";
+import { ensureFreshLogin, refreshAccessToken } from "./authentication";
 import { DEMO_SET_ID } from "../data/demoSet";
 
 const isTestMode = process.env.REACT_APP_TEST_MODE;
@@ -13,11 +14,20 @@ const authHeaders = () => ({
   Authorization: "Bearer " + Cookies.get("access_token"),
 });
 
+// Every start.gg request goes through here. It refreshes the login first if
+// it's about to run out, and once more if start.gg says the token's expired.
+async function startggFetch(url, init) {
+  await ensureFreshLogin();
+  const send = () => fetch(url, { ...init, headers: authHeaders() });
+  const response = await send();
+  if (response.status === 401 && (await refreshAccessToken())) return send();
+  return response;
+}
+
 //--------------------------------------------------- QUERIES ----------------------------------------------------------------
 export async function getCurrentUser() {
-  return await fetch(url, {
+  return await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.currentUser,
     }),
@@ -37,9 +47,8 @@ export async function getCurrentUser() {
 // gets event details from tournament and event Name
 export async function getEvent(eventSlug) {
   const event = {};
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.event,
       variables: {
@@ -64,9 +73,8 @@ export async function getEvent(eventSlug) {
 export async function getPhaseId(tournamentName, eventName) {
   const eventSlug = `tournament/${tournamentName}/event/${eventName}`;
   let phaseId;
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.phaseId,
       variables: {
@@ -82,9 +90,8 @@ export async function getPhaseId(tournamentName, eventName) {
 }
 
 export async function getAllSetsByEvent(eventId) {
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.sets,
       variables: {
@@ -105,9 +112,8 @@ export async function getAllSetsByEvent(eventId) {
 }
 
 export async function getStandingsByEvent(eventId) {
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.standings,
       variables: {
@@ -124,9 +130,8 @@ export async function getStandingsByEvent(eventId) {
 export async function getStreamQueueByEvent(slug, eventId) {
   let streamQueue;
 
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.streamQueue,
       variables: {
@@ -180,9 +185,8 @@ export async function getTournamentsWithAdmin() {
 
 // One entry per event in the tournaments where the user has `role`.
 async function getTournamentEventsByRole(role) {
-  const response = await fetch(url, {
+  const response = await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.tournamentsByRole,
       variables: {
@@ -218,9 +222,8 @@ export async function reportSet(setData) {
     console.log("Demo set: not sending to start.gg");
     return;
   }
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.reportSet,
       variables: {
@@ -245,9 +248,8 @@ export async function reportSet(setData) {
 export async function isTournamentStaff(tournamentId) {
   for (const role of ["admin", "organizing"]) {
     for (let page = 1; ; page++) {
-      const response = await fetch(url, {
+      const response = await startggFetch(url, {
         method: "POST",
-        headers: authHeaders(),
         body: JSON.stringify({
           query: queries.staffTournamentIds,
           // Ids only, so a big page is cheap: one request covers most users.
@@ -277,9 +279,8 @@ export async function markSetInProgress(setId) {
   }
   let data;
   try {
-    const response = await fetch(url, {
+    const response = await startggFetch(url, {
       method: "POST",
-      headers: authHeaders(),
       body: JSON.stringify({
         query: queries.markSetInProgress,
         variables: {
@@ -309,9 +310,8 @@ export async function resetSet(setId) {
     console.log("Demo set: not sending to start.gg");
     return;
   }
-  await fetch(url, {
+  await startggFetch(url, {
     method: "POST",
-    headers: authHeaders(),
     body: JSON.stringify({
       query: queries.resetSet,
       variables: {
@@ -338,7 +338,7 @@ export function getWeeklyName() {
 }
 
 // export async function updateSeeding(phaseId, seedMapping) {
-//   await fetch(url, {
+//   await startggFetch(url, {
 //     method: "POST",
 //     headers: authHeaders(),
 //     body: JSON.stringify({

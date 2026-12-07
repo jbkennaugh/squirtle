@@ -2,5 +2,9 @@
   "version": 2,
   "framework": "create-react-app",
   "buildCommand": "CI=false npm run build",
-  "rewrites": [{ "source": "/login_redirect", "destination": "/api" }]
+  "rewrites": [
+    { "source": "/login_redirect", "destination": "/api" },
+    { "source": "/refresh_token", "destination": "/api" },
+    { "source": "/logout", "destination": "/api" }
+  ]
 }
