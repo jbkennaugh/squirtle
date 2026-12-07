@@ -1,5 +1,5 @@
 import { signInAnonymously, signOut } from "firebase/auth";
-import { ensureSignedIn } from "./streamState";
+import { ensureSignedIn, keepOnlyWorkingLogin } from "./streamState";
 
 jest.mock("firebase/auth", () => ({
   connectAuthEmulator: jest.fn(),
@@ -33,4 +33,11 @@ test("signs in when there's no saved login, once for overlapping calls", async (
   const auth = authWith(null);
   await Promise.all([ensureSignedIn(auth), ensureSignedIn(auth)]);
   expect(signInAnonymously).toHaveBeenCalledTimes(1);
+});
+
+test("the overlay drops a dead saved login without signing in again", async () => {
+  const auth = authWith({ getIdToken: () => Promise.reject({ code: "auth/invalid-refresh-token" }) });
+  expect(await keepOnlyWorkingLogin(auth)).toBe(false);
+  expect(signOut).toHaveBeenCalledWith(auth);
+  expect(signInAnonymously).not.toHaveBeenCalled();
 });

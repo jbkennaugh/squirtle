@@ -46,23 +46,28 @@ function getFirebase() {
 
 let signingIn = null;
 
-// Makes sure there's a working Firebase login before writing. A saved login
-// can stop working (its account removed, or the local emulator restarted), and
-// signInAnonymously would just hand back the dead one, leaving writes stuck
-// waiting for a token. So check it can still get a token, and if not, sign
-// out and start a fresh anonymous login.
-export async function ensureSignedIn(auth) {
+// A saved login can stop working (its account removed, or the local emulator
+// restarted). Firebase keeps retrying it, which leaves database reads and
+// writes stuck waiting for a token, so sign it out. Resolves whether a
+// working login is left.
+export async function keepOnlyWorkingLogin(auth) {
   await auth.authStateReady();
   const user = auth.currentUser;
-  if (user) {
-    try {
-      await user.getIdToken();
-      return;
-    } catch (err) {
-      console.warn("Saved overlay login stopped working, signing in again:", err?.code || err);
-      await signOut(auth);
-    }
+  if (!user) return false;
+  try {
+    await user.getIdToken();
+    return true;
+  } catch (err) {
+    console.warn("Saved overlay login stopped working, signing it out:", err?.code || err);
+    await signOut(auth);
+    return false;
   }
+}
+
+// Makes sure there's a working Firebase login before writing. (Signing in
+// with a dead login saved would just hand back the dead one.)
+export async function ensureSignedIn(auth) {
+  if (await keepOnlyWorkingLogin(auth)) return;
   if (!signingIn) {
     signingIn = signInAnonymously(auth).finally(() => {
       signingIn = null;
@@ -85,13 +90,25 @@ export async function publishStreamState(snapshot) {
 }
 
 // Calls `callback` with the latest snapshot (or null) whenever it changes.
-// Returns an unsubscribe function.
+// Returns an unsubscribe function. Reading needs no login, but a dead saved
+// one would still stall the connection, so it's dropped first.
 export function subscribeToStreamState(callback) {
   const fb = getFirebase();
   if (!fb) return () => {};
-  return onValue(
-    ref(fb.db, STREAM_PATH),
-    (snap) => callback(snap.val()),
-    (err) => console.warn("Couldn't read stream overlay data:", err)
-  );
+  let stopped = false;
+  let unsubscribe = null;
+  keepOnlyWorkingLogin(fb.auth)
+    .catch(() => {})
+    .finally(() => {
+      if (stopped) return;
+      unsubscribe = onValue(
+        ref(fb.db, STREAM_PATH),
+        (snap) => callback(snap.val()),
+        (err) => console.warn("Couldn't read stream overlay data:", err)
+      );
+    });
+  return () => {
+    stopped = true;
+    if (unsubscribe) unsubscribe();
+  };
 }
