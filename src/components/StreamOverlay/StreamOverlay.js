@@ -18,7 +18,12 @@ const CANVAS_HEIGHT = 1080;
 // ivysaur's player name boxes (Singles_SPU.css): 425px wide, text centred.
 const NAME_BOXES = [{ left: 344 }, { left: CANVAS_WIDTH - 344 - 425 }];
 const NAME_BOX_WIDTH = 425;
-const BOARD_BOTTOM = 104;
+// ivysaur's scoreboard frame (EP1080.png) runs from y=29 to y=83.
+const BOARD_TOP = 29;
+const BOARD_BOTTOM = 83;
+// Styled like the name boxes in that frame: navy, square corners, and a 4px
+// light line along the top only.
+const BOARD_BOX = "bg-[#132643] border-t-4 border-[#adc5d6]";
 // From ivysaur's "cam sizes.txt", drawn in preview mode only.
 const CAMERAS = [
   { label: "Camera (in game)", left: 795, top: 874, width: 330, height: 183 },
@@ -125,7 +130,7 @@ const CharacterUnderName = ({ name, box }) => (
     {name && (
       <span
         key={name}
-        className="flex items-center gap-2 bg-mpsecondary/95 border-2 border-t-0 border-mpprimary/40 rounded-b-lg px-4 py-1.5 animate-overlay-in"
+        className={`flex items-center gap-2 ${BOARD_BOX} px-4 py-1.5 animate-overlay-in`}
       >
         {characterIcon(name) && <img className="w-8 h-8" src={characterIcon(name)} alt="" />}
         <span className="text-white text-2xl font-extrabold uppercase">{name}</span>
@@ -178,7 +183,7 @@ const StageGrid = ({ state }) => {
   return (
     <div
       // Sized to fit between the character tags and the between-games camera.
-      className="absolute -translate-x-1/2 grid grid-cols-3 gap-4 w-[720px] p-5 rounded-xl bg-mpsecondary/95 border-2 border-mpprimary/40 shadow-2xl"
+      className={`absolute -translate-x-1/2 grid grid-cols-3 gap-4 w-[720px] p-5 ${BOARD_BOX}`}
       style={{ left: CANVAS_WIDTH / 2, top: 160 }}
     >
       {(state.stagePool ?? []).map((name) => (
@@ -199,7 +204,12 @@ const LayoutGuides = () => (
   <>
     <div
       className="absolute border-2 border-dashed border-mpprimary/40 text-mpprimary/60 text-lg flex items-center justify-center"
-      style={{ left: NAME_BOXES[0].left, width: CANVAS_WIDTH - 2 * NAME_BOXES[0].left, top: 0, height: BOARD_BOTTOM }}
+      style={{
+        left: NAME_BOXES[0].left,
+        width: CANVAS_WIDTH - 2 * NAME_BOXES[0].left,
+        top: BOARD_TOP,
+        height: BOARD_BOTTOM - BOARD_TOP,
+      }}
     >
       ivysaur scoreboard
     </div>
