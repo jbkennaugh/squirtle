@@ -16,7 +16,11 @@ import { isStreamStateConfigured, subscribeToStreamState } from "../../util/stre
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
 // ivysaur's player name boxes (Singles_SPU.css): 425px wide, text centred.
-const NAME_BOXES = [{ left: 344 }, { left: CANVAS_WIDTH - 344 - 425 }];
+// Each player's character tag lines up with the outer edge of their name box.
+const NAME_BOXES = [
+  { left: 344, align: "justify-start" },
+  { left: CANVAS_WIDTH - 344 - 425, align: "justify-end" },
+];
 const NAME_BOX_WIDTH = 425;
 // ivysaur's scoreboard frame (EP1080.png) runs from y=29 to y=83.
 const BOARD_TOP = 29;
@@ -24,6 +28,9 @@ const BOARD_BOTTOM = 83;
 // Styled like the name boxes in that frame: navy, square corners, and a 4px
 // light line along the top only.
 const BOARD_BOX = "bg-[#132643] border-t-4 border-[#adc5d6]";
+// Styled like the score boxes in that frame: light, with navy text, plus a
+// 4px navy line along the bottom.
+const SCORE_BOX = "bg-[#adc5d6] text-[#132643] border-b-4 border-[#132643]";
 // From ivysaur's "cam sizes.txt", drawn in preview mode only.
 const CAMERAS = [
   { label: "Camera (in game)", left: 795, top: 874, width: 330, height: 183 },
@@ -124,16 +131,16 @@ const Fade = ({ visible, children }) => (
 
 const CharacterUnderName = ({ name, box }) => (
   <div
-    className="absolute flex justify-center"
+    className={`absolute flex ${box.align}`}
     style={{ left: box.left, width: NAME_BOX_WIDTH, top: BOARD_BOTTOM }}
   >
     {name && (
       <span
         key={name}
-        className={`flex items-center gap-2 ${BOARD_BOX} px-4 py-1.5 animate-overlay-in`}
+        className={`flex items-center gap-2 ${SCORE_BOX} px-4 py-1.5 animate-overlay-in`}
       >
         {characterIcon(name) && <img className="w-8 h-8" src={characterIcon(name)} alt="" />}
-        <span className="text-white text-2xl font-extrabold uppercase">{name}</span>
+        <span className="text-2xl font-extrabold uppercase">{name}</span>
       </span>
     )}
   </div>
@@ -153,7 +160,7 @@ const StageTile = ({ name, banned, picked, dimmed }) => (
     }`}
   >
     <div
-      className={`relative rounded-lg overflow-hidden border-4 ${
+      className={`relative overflow-hidden border-4 ${
         picked ? "border-white shadow-[0_0_24px_rgba(255,255,255,0.6)]" : "border-mpprimary/30"
       }`}
     >
