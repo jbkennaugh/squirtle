@@ -16,10 +16,11 @@ import { isStreamStateConfigured, subscribeToStreamState } from "../../util/stre
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
 // ivysaur's player name boxes (Singles_SPU.css): 425px wide, text centred.
-// Each player's character tag lines up with the outer edge of their name box.
+// Each player's character tag lines up with the outer edge of their name box,
+// with the icon at that edge.
 const NAME_BOXES = [
-  { left: 344, align: "justify-start" },
-  { left: CANVAS_WIDTH - 344 - 425, align: "justify-end" },
+  { left: 344, align: "justify-start", order: "flex-row" },
+  { left: CANVAS_WIDTH - 344 - 425, align: "justify-end", order: "flex-row-reverse" },
 ];
 const NAME_BOX_WIDTH = 425;
 // ivysaur's scoreboard frame (EP1080.png) runs from y=29 to y=83.
@@ -28,9 +29,12 @@ const BOARD_BOTTOM = 83;
 // Styled like the name boxes in that frame: navy, square corners, and a 4px
 // light line along the top only.
 const BOARD_BOX = "bg-[#132643] border-t-4 border-[#adc5d6]";
-// Styled like the score boxes in that frame: light, with navy text, plus a
-// 4px navy line along the bottom.
-const SCORE_BOX = "bg-[#adc5d6] text-[#132643] border-b-4 border-[#132643]";
+// Character tags are that frame upside down: the icon in a light square as
+// wide as a score box (54px), and the name in navy with a 4px light line along
+// the bottom that runs into the square.
+const CHARACTER_ICON_BOX = "flex items-center justify-center w-[54px] bg-[#adc5d6]";
+const CHARACTER_NAME_BOX =
+  "flex items-center bg-[#132643] border-b-4 border-[#adc5d6] px-4 py-1.5 text-white text-2xl font-extrabold uppercase";
 // From ivysaur's "cam sizes.txt", drawn in preview mode only.
 const CAMERAS = [
   { label: "Camera (in game)", left: 795, top: 874, width: 330, height: 183 },
@@ -135,12 +139,13 @@ const CharacterUnderName = ({ name, box }) => (
     style={{ left: box.left, width: NAME_BOX_WIDTH, top: BOARD_BOTTOM }}
   >
     {name && (
-      <span
-        key={name}
-        className={`flex items-center gap-2 ${SCORE_BOX} px-4 py-1.5 animate-overlay-in`}
-      >
-        {characterIcon(name) && <img className="w-8 h-8" src={characterIcon(name)} alt="" />}
-        <span className="text-2xl font-extrabold uppercase">{name}</span>
+      <span key={name} className={`flex ${box.order} animate-overlay-in`}>
+        {characterIcon(name) && (
+          <span className={CHARACTER_ICON_BOX}>
+            <img className="w-8 h-8" src={characterIcon(name)} alt="" />
+          </span>
+        )}
+        <span className={CHARACTER_NAME_BOX}>{name}</span>
       </span>
     )}
   </div>
