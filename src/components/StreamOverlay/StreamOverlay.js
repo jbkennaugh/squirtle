@@ -1,10 +1,10 @@
 // OBS Browser Source page: /overlay (1920x1080, transparent background).
 //
 // Each player's character icon sits beside their name on the ivysaur/StreamControl
-// scoreboard for the whole set. The 3x3 stage grid with strikes only shows
-// during stage bans: once a stage is picked it stays up for a few seconds,
-// then hides, and it also hides if the bans sit unchanged for a while (players
-// who start without finishing bans). On stream it is loaded through
+// scoreboard for the whole set. The 3x3 stage grid with strikes shows from the
+// first ban: once a stage is picked it stays up for a few seconds, then hides,
+// and it also hides if the bans sit unchanged for a while (players who start
+// without finishing bans). On stream it is loaded through
 // obs/squirtle-overlay.html, which passes StreamControl's "swap players" in.
 // Query params:
 //   ?preview  scale to fit a normal browser and outline the ivysaur layout
@@ -36,7 +36,7 @@ const CAMERAS = [
 ];
 const SHOW_PICK_FOR_MS = 5000;
 // Stage bans that go this long without a change are taken as abandoned.
-const BANS_IDLE_AFTER_MS = 15000;
+const BANS_IDLE_AFTER_MS = 10000;
 // Ignore data left over from an earlier session (e.g. last week's final).
 const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 const PICKING_PHASES = ["characters", "stages"];
@@ -115,19 +115,20 @@ function useShowingPick(state) {
   return showing;
 }
 
-// During stage bans, true until the bans go BANS_IDLE_AFTER_MS without a change
-// (a stage banned, the bans reset, a stage picked), so the grid doesn't sit over
-// gameplay when players start without finishing bans. Any change brings it back.
+// During stage bans, true from the first ban until the bans go
+// BANS_IDLE_AFTER_MS without a change (another ban, a stage picked), so the grid
+// doesn't sit over gameplay when players start without finishing bans. Any
+// change brings it back; resetting the bans hides it until the next ban.
 function useBansActive(state) {
   const signature =
-    state?.phase === "stages"
-      ? JSON.stringify([state.setId, state.gameNumber, state.bans ?? [], state.stage ?? null])
+    state?.phase === "stages" && state.bans?.length
+      ? JSON.stringify([state.setId, state.gameNumber, state.bans, state.stage ?? null])
       : null;
   const [idleSignature, setIdleSignature] = useState(null);
 
   useEffect(() => {
     if (!signature) {
-      // Coming back to stage bans later starts the wait again.
+      // Bans starting again later start the wait again.
       setIdleSignature(null);
       return;
     }
@@ -298,7 +299,11 @@ const StreamOverlay = () => {
             {isStreamStateConfigured
               ? current
                 ? `Preview · ${current.phase}${showingPick ? " (showing pick)" : ""}${
-                    current.phase === "stages" && !bansActive ? " (bans idle)" : ""
+                    current.phase === "stages" && !bansActive
+                      ? current.bans?.length
+                        ? " (bans idle)"
+                        : " (waiting for first ban)"
+                      : ""
                   }${swap ? " · swapped" : ""}`
                 : "Preview · waiting for a set…"
               : "Preview · stream data not configured"}
