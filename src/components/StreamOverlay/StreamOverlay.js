@@ -1,9 +1,10 @@
 // OBS Browser Source page: /overlay (1920x1080, transparent background).
 //
-// Each player's character sits under their name on the ivysaur/StreamControl
+// Each player's character icon sits beside their name on the ivysaur/StreamControl
 // scoreboard for the whole set. The 3x3 stage grid with strikes only shows
 // during stage bans: once a stage is picked it stays up for a few seconds,
-// then hides. On stream it is loaded through
+// then hides, and it also hides if the bans sit unchanged for a while (players
+// who start without finishing bans). On stream it is loaded through
 // obs/squirtle-overlay.html, which passes StreamControl's "swap players" in.
 // Query params:
 //   ?preview  scale to fit a normal browser and outline the ivysaur layout
@@ -15,32 +16,27 @@ import { isStreamStateConfigured, subscribeToStreamState } from "../../util/stre
 
 const CANVAS_WIDTH = 1920;
 const CANVAS_HEIGHT = 1080;
-// ivysaur's player name boxes (Singles_SPU.css): 425px wide, text centred.
-// Each player's character tag lines up with the outer edge of their name box,
-// with the icon at that edge.
-const NAME_BOXES = [
-  { left: 344, align: "justify-start", order: "flex-row" },
-  { left: CANVAS_WIDTH - 344 - 425, align: "justify-end", order: "flex-row-reverse" },
-];
-const NAME_BOX_WIDTH = 425;
-// ivysaur's scoreboard frame (EP1080.png) runs from y=29 to y=83.
+// ivysaur's scoreboard frame (EP1080.png, Singles_SPU.css): navy name boxes
+// from x=344 in from each side, then a light 54px score box each side of the
+// centre, all running from y=29 to y=83.
+const BOARD_EDGE = 344;
 const BOARD_TOP = 29;
 const BOARD_BOTTOM = 83;
+const SCORE_BOX_WIDTH = 54;
 // Styled like the name boxes in that frame: navy, square corners, and a 4px
 // light line along the top only.
 const BOARD_BOX = "bg-[#132643] border-t-4 border-[#adc5d6]";
-// Character tags are that frame upside down: the icon in a light square as
-// wide as a score box (54px), and the name in navy with a 4px light line along
-// the bottom that runs into the square.
-const CHARACTER_ICON_BOX = "flex items-center justify-center w-[54px] bg-[#adc5d6]";
-const CHARACTER_NAME_BOX =
-  "flex items-center bg-[#132643] border-b-4 border-[#adc5d6] px-4 py-1.5 text-white text-2xl font-extrabold uppercase";
+// Each character icon goes just outside its player's name box in a light square
+// the size of a score box: icon, name, score | score, name, icon.
+const ICON_BOX_LEFTS = [BOARD_EDGE - SCORE_BOX_WIDTH, CANVAS_WIDTH - BOARD_EDGE];
 // From ivysaur's "cam sizes.txt", drawn in preview mode only.
 const CAMERAS = [
   { label: "Camera (in game)", left: 795, top: 874, width: 330, height: 183 },
   { label: "Camera (between games)", left: 665, top: 748, width: 590, height: 332 },
 ];
 const SHOW_PICK_FOR_MS = 5000;
+// Stage bans that go this long without a change are taken as abandoned.
+const BANS_IDLE_AFTER_MS = 15000;
 // Ignore data left over from an earlier session (e.g. last week's final).
 const STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 const PICKING_PHASES = ["characters", "stages"];
@@ -119,6 +115,29 @@ function useShowingPick(state) {
   return showing;
 }
 
+// During stage bans, true until the bans go BANS_IDLE_AFTER_MS without a change
+// (a stage banned, the bans reset, a stage picked), so the grid doesn't sit over
+// gameplay when players start without finishing bans. Any change brings it back.
+function useBansActive(state) {
+  const signature =
+    state?.phase === "stages"
+      ? JSON.stringify([state.setId, state.gameNumber, state.bans ?? [], state.stage ?? null])
+      : null;
+  const [idleSignature, setIdleSignature] = useState(null);
+
+  useEffect(() => {
+    if (!signature) {
+      // Coming back to stage bans later starts the wait again.
+      setIdleSignature(null);
+      return;
+    }
+    const timer = setTimeout(() => setIdleSignature(signature), BANS_IDLE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [signature]);
+
+  return Boolean(signature) && signature !== idleSignature;
+}
+
 // Keeps the last value seen while `visible`, so content doesn't blank out
 // while it fades away.
 function useLastWhile(value, visible) {
@@ -133,23 +152,15 @@ const Fade = ({ visible, children }) => (
   </div>
 );
 
-const CharacterUnderName = ({ name, box }) => (
-  <div
-    className={`absolute flex ${box.align}`}
-    style={{ left: box.left, width: NAME_BOX_WIDTH, top: BOARD_BOTTOM }}
-  >
-    {name && (
-      <span key={name} className={`flex ${box.order} animate-overlay-in`}>
-        {characterIcon(name) && (
-          <span className={CHARACTER_ICON_BOX}>
-            <img className="w-8 h-8" src={characterIcon(name)} alt="" />
-          </span>
-        )}
-        <span className={CHARACTER_NAME_BOX}>{name}</span>
-      </span>
-    )}
-  </div>
-);
+const CharacterIcon = ({ name, left }) =>
+  characterIcon(name) ? (
+    <div
+      className="absolute flex items-center justify-center bg-[#adc5d6]"
+      style={{ left, top: BOARD_TOP, width: SCORE_BOX_WIDTH, height: BOARD_BOTTOM - BOARD_TOP }}
+    >
+      <img key={name} className="w-10 h-10 animate-overlay-in" src={characterIcon(name)} alt="" />
+    </div>
+  ) : null;
 
 const Strike = () => (
   <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 56" preserveAspectRatio="none">
@@ -194,7 +205,7 @@ const StageGrid = ({ state }) => {
   const banned = new Set((state.bans ?? []).map((b) => b.stage));
   return (
     <div
-      // Sized to fit between the character tags and the between-games camera.
+      // Sized to fit between the scoreboard and the between-games camera.
       className={`absolute -translate-x-1/2 grid grid-cols-3 gap-4 w-[720px] p-5 ${BOARD_BOX}`}
       style={{ left: CANVAS_WIDTH / 2, top: 160 }}
     >
@@ -217,8 +228,8 @@ const LayoutGuides = () => (
     <div
       className="absolute border-2 border-dashed border-mpprimary/40 text-mpprimary/60 text-lg flex items-center justify-center"
       style={{
-        left: NAME_BOXES[0].left,
-        width: CANVAS_WIDTH - 2 * NAME_BOXES[0].left,
+        left: BOARD_EDGE,
+        width: CANVAS_WIDTH - 2 * BOARD_EDGE,
         top: BOARD_TOP,
         height: BOARD_BOTTOM - BOARD_TOP,
       }}
@@ -250,9 +261,10 @@ const StreamOverlay = () => {
   const isFresh = state && (!state.updatedAt || Date.now() - state.updatedAt < STALE_AFTER_MS);
   const current = isFresh && state.players?.length === 2 ? state : null;
   const showingPick = useShowingPick(current);
+  const bansActive = useBansActive(current);
 
   const charactersVisible = Boolean(current) && SET_PHASES.includes(current.phase);
-  const gridVisible = Boolean(current) && (current.phase === "stages" || showingPick);
+  const gridVisible = Boolean(current) && ((current.phase === "stages" && bansActive) || showingPick);
   const characterState = useLastWhile(current, charactersVisible);
   const gridState = useLastWhile(current, gridVisible);
 
@@ -285,7 +297,9 @@ const StreamOverlay = () => {
           <div className="absolute top-4 right-6 text-mpprimarydark text-xl text-right">
             {isStreamStateConfigured
               ? current
-                ? `Preview · ${current.phase}${showingPick ? " (showing pick)" : ""}${swap ? " · swapped" : ""}`
+                ? `Preview · ${current.phase}${showingPick ? " (showing pick)" : ""}${
+                    current.phase === "stages" && !bansActive ? " (bans idle)" : ""
+                  }${swap ? " · swapped" : ""}`
                 : "Preview · waiting for a set…"
               : "Preview · stream data not configured"}
           </div>
@@ -293,7 +307,7 @@ const StreamOverlay = () => {
         {characterState && (
           <Fade visible={charactersVisible}>
             {sides.map((character, i) => (
-              <CharacterUnderName key={i} name={character} box={NAME_BOXES[i]} />
+              <CharacterIcon key={i} name={character} left={ICON_BOX_LEFTS[i]} />
             ))}
           </Fade>
         )}
